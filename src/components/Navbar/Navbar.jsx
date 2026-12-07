@@ -1,14 +1,22 @@
+import { Link } from "react-router-dom";
+
 const Navbar = () => {
   return (
     <header>
       <div className="py-8 flex justify-center items-center gap-4">
-        <a className="font-semibold py-2 px-4 border hover:scale-[1.1] transition-transform cursor-pointer">
+        <Link
+          to={"/register"}
+          className="font-semibold py-2 px-4 border hover:scale-[1.1] transition-transform cursor-pointer"
+        >
           Crear Cuenta
-        </a>
+        </Link>
         <div className="divider"> </div>
-        <a className="font-semibold py-2 px-4 border hover:scale-[1.1] transition-transform cursor-pointer">
+        <Link
+          to={"/login"}
+          className="font-semibold py-2 px-4 border hover:scale-[1.1] transition-transform cursor-pointer"
+        >
           Iniciar Sesión
-        </a>
+        </Link>
       </div>
 
       <nav className="navbar bg-base-100 shadow-sm">
