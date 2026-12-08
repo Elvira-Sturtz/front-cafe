@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 const Navbar = () => {
   return (
-    <header>
+    <header className="mb-8">
       <div className="py-8 flex justify-center items-center gap-4">
         <Link
           to={"/register"}

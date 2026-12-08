@@ -1,5 +1,12 @@
+import Register from "../components/Register/Register";
+
 const RegisterPage = () => {
-  return <h1>Register Page</h1>;
+  return (
+    <section>
+      <h1 className="text-4xl font-bold text-center">Register Page</h1>
+      <Register />
+    </section>
+  );
 };
 
 export default RegisterPage;
