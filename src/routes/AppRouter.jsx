@@ -1,6 +1,9 @@
 import { Routes, Route } from "react-router-dom";
 
 import TableHubPage from "../pages/Comensal/TableHubPage";
+import GuestOrderPage from "../pages/Comensal/GuestOrderPage";
+
+import WaiterOrderPage from "../pages/Mozo/WaiterOrderPage";
 
 const AppRouter = () => {
   return (
@@ -8,6 +11,15 @@ const AppRouter = () => {
       <Route
         path="/mesa/:numero"
         element={<TableHubPage />}
+      />
+      <Route
+        path="/mesa/:numero/pedido/:modo?"
+        element={<GuestOrderPage />}
+      />
+
+      <Route
+        path="/mozo/pedido"
+        element={<WaiterOrderPage />}
       />
     </Routes>
   );
