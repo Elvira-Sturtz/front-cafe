@@ -8,6 +8,7 @@ import WaiterOrderPage from "../pages/Mozo/WaiterOrderPage";
 const AppRouter = () => {
   return (
     <Routes>
+      {/* Rutas del comensal */}
       <Route
         path="/mesa/:numero"
         element={<TableHubPage />}
@@ -17,6 +18,7 @@ const AppRouter = () => {
         element={<GuestOrderPage />}
       />
 
+      {/* Rutas del mozo */}
       <Route
         path="/mozo/pedido"
         element={<WaiterOrderPage />}

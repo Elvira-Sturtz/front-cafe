@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-// Productos de ejemplo.
-// Más adelante estos datos se obtendrán desde el backend.
+// ==========================================
+// 1. DATOS DE PRUEBA DEL MENÚ
+// ==========================================
+
 const productos = [
   {
     id: 1,
@@ -9,6 +11,7 @@ const productos = [
     categoria: "Bebidas",
     tipo: "Caliente",
     precio: 2500,
+    permiteLeche: true,
   },
   {
     id: 2,
@@ -16,6 +19,20 @@ const productos = [
     categoria: "Bebidas",
     tipo: "Frío",
     precio: 3000,
+  },
+  {
+    id: 6,
+    nombre: "Té",
+    categoria: "Bebidas",
+    tipo: "Caliente",
+    precio: 2200,
+  },
+  {
+    id: 7,
+    nombre: "Limonada",
+    categoria: "Bebidas",
+    tipo: "Frío",
+    precio: 2800,
   },
   {
     id: 3,
@@ -31,19 +48,95 @@ const productos = [
     tipo: "Salado",
     precio: 4500,
   },
+];
+
+// ==========================================
+// 2. PROMOCIONES DE PRUEBA
+// ==========================================
+
+const promociones = [
   {
     id: 5,
-    nombre: "Promo desayuno",
-    categoria: "Promociones",
-    tipo: "Combo",
+    nombre: "Promo desayuno clásico",
+    descripcion: "1 café con leche + 2 medialunas",
     precio: 6500,
+    esConfigurable: false,
+    componentes: [
+      {
+        productoId: 1,
+        nombre: "Café con leche",
+        cantidad: 1,
+      },
+      {
+        productoId: 3,
+        nombre: "Medialunas",
+        cantidad: 2,
+      },
+    ],
+  },
+  {
+    id: 8,
+    nombre: "Promo desayuno a elección",
+    descripcion: "Elegí una bebida y un acompañamiento",
+    precio: 7000,
+    esConfigurable: true,
+    grupos: [
+      {
+        id: "bebida",
+        nombre: "Elegí tu bebida",
+        opciones: [
+          { productoId: 1, nombre: "Café con leche" },
+          { productoId: 6, nombre: "Té" },
+          { productoId: 2, nombre: "Jugo de naranja" },
+        ],
+      },
+      {
+        id: "acompanamiento",
+        nombre: "Elegí tu acompañamiento",
+        opciones: [
+          { productoId: 3, nombre: "Medialunas" },
+          { productoId: 4, nombre: "Tostado de jamón y queso" },
+        ],
+      },
+    ],
   },
 ];
 
 const categorias = ["Promociones", "Bebidas", "Acompañamientos"];
-
-// Evita crear un nuevo array vacío en cada renderizado.
 const pedidoVacio = [];
+// ==========================================
+// 3. FUNCIONES AUXILIARES
+// ==========================================
+
+const obtenerNombreEstado = (estado) => {
+  const nombres = {
+    pendiente: "Pendiente",
+    en_preparacion: "En preparación",
+    listo: "Listo",
+    entregado: "Entregado",
+  };
+
+  return nombres[estado] || estado;
+};
+
+const obtenerColorEstado = (estado) => {
+  const colores = {
+    pendiente: "badge-warning",
+    en_preparacion: "badge-info",
+    listo: "badge-success",
+    entregado: "badge-neutral",
+  };
+
+  return colores[estado] || "badge-outline";
+};
+
+const buscarProducto = (productoId) => {
+  return productos.find((producto) => producto.id === productoId);
+};
+
+// ==========================================
+// 4. COMPONENTE PRINCIPAL
+// ==========================================
 
 const OrderForm = ({
   mesa,
@@ -52,108 +145,426 @@ const OrderForm = ({
   pedidoInicial = pedidoVacio,
   onConfirmar,
 }) => {
-  // Categoría seleccionada
-  const [categoriaSeleccionada, setCategoriaSeleccionada] =
-    useState("Promociones");
+  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState("Bebidas");
 
-  // Productos agregados al pedido.
-  const [carrito, setCarrito] = useState(pedidoInicial);
+  const [carrito, setCarrito] = useState([]);
 
-  // Mensajes para informar al usuario.
   const [mensaje, setMensaje] = useState("");
 
-  // Actualiza el carrito cuando llega otro pedido inicial.
-  useEffect(() => {
-    setCarrito(
-      pedidoInicial.map((item) => ({
-        ...item,
-        cantidad: item.cantidad || 1,
-      })),
-    );
+  // Edición de productos existentes por el comensal.
+  const [lineaEnEdicion, setLineaEnEdicion] = useState(null);
+  const [cantidadTemporal, setCantidadTemporal] = useState(1);
 
+  // Un único configurador para productos y promociones.
+  const [configuracion, setConfiguracion] = useState(null);
+
+  // Gestión de productos por parte del mozo.
+  const [gestionEnCurso, setGestionEnCurso] = useState(null);
+  const [tipoGestion, setTipoGestion] = useState("");
+  const [motivoGestion, setMotivoGestion] = useState("");
+
+  const secuencia = useRef(0);
+
+  const rolNormalizado = String(rol || "").toLowerCase();
+
+  const esComensal = ["comensal", "cliente", "guest"].includes(rolNormalizado);
+
+  const esMozo = ["mozo", "waiter"].includes(rolNormalizado);
+
+  // ==========================================
+  // 5. CARGAR PEDIDO EXISTENTE
+  // ==========================================
+
+  useEffect(() => {
+    const itemsIniciales = Array.isArray(pedidoInicial) ? pedidoInicial : [];
+
+    const itemsCargados = itemsIniciales.map((item, index) => ({
+      ...item,
+      lineaId: item.lineaId || `existente-${item.id}-${index}`,
+      cantidad: item.cantidad || 1,
+      estado: item.estado || "pendiente",
+      origen: "existente",
+    }));
+
+    setCarrito(itemsCargados);
     setMensaje("");
+    setLineaEnEdicion(null);
+    setGestionEnCurso(null);
   }, [pedidoInicial]);
 
-  // Filtra los productos según la categoría elegida.
-  const productosFiltrados = productos.filter(
-    (producto) => producto.categoria === categoriaSeleccionada,
-  );
+  const estaBloqueado = (item) => {
+    return ["en_preparacion", "listo", "entregado"].includes(item.estado);
+  };
 
-  // Agrega un producto al carrito.
-  const agregarProducto = (producto) => {
+  // ==========================================
+  // 6. CATEGORÍAS Y CONFIGURACIÓN
+  // ==========================================
+
+  const seleccionarCategoria = (categoria) => {
+    setCategoriaSeleccionada(categoria);
+
+    // Al cambiar de categoría se descarta
+    // cualquier configuración que no se confirmó.
+    setConfiguracion(null);
     setMensaje("");
+  };
 
-    setCarrito((carritoActual) => {
-      const productoExistente = carritoActual.find(
-        (item) => item.id === producto.id,
-      );
+  // ==========================================
+  // 7. AGREGAR PRODUCTOS AL CARRITO
+  // ==========================================
 
-      // Si el producto ya existe, aumenta su cantidad.
-      if (productoExistente) {
-        return carritoActual.map((item) =>
-          item.id === producto.id
-            ? { ...item, cantidad: item.cantidad + 1 }
+  const agregarLinea = (producto, variaciones = [], componentes = null) => {
+    setCarrito((actual) => {
+      const existente = actual.find((item) => {
+        if (item.id !== producto.id || item.origen !== "nuevo") {
+          return false;
+        }
+
+        return (
+          JSON.stringify(item.variaciones || []) ===
+            JSON.stringify(variaciones) &&
+          JSON.stringify(item.componentes || null) ===
+            JSON.stringify(componentes)
+        );
+      });
+
+      if (existente) {
+        return actual.map((item) =>
+          item.lineaId === existente.lineaId
+            ? {
+                ...item,
+                cantidad: item.cantidad + 1,
+              }
             : item,
         );
       }
-      // Si todavía no existe, lo agrega con cantidad 1.
+
+      secuencia.current += 1;
+
       return [
-        ...carritoActual,
+        ...actual,
         {
-          ...producto,
+          lineaId: `nuevo-${producto.id}-${secuencia.current}`,
+          id: producto.id,
+          nombre: producto.nombre,
+          categoria: producto.categoria,
+          tipo: producto.tipo || null,
+          precio: producto.precio,
           cantidad: 1,
+          estado: "pendiente",
+          origen: "nuevo",
+          variaciones,
+          componentes,
+          gestiones: [],
         },
       ];
     });
+
+    setMensaje("");
   };
 
-  // Modifica la cantidad de un producto.
-  const cambiarCantidad = (id, nuevaCantidad) => {
+  const seleccionarProducto = (producto) => {
+    // Si se selecciona otro producto,
+    // se reemplaza cualquier configuración anterior.
+    setConfiguracion(null);
     setMensaje("");
 
-    setCarrito((carritoActual) => {
-      // Si la cantidad llega a cero, elimina el producto.
-      if (nuevaCantidad <= 0) {
-        return carritoActual.filter((item) => item.id !== id);
-      }
+    if (producto.permiteLeche) {
+      setConfiguracion({
+        tipo: "producto",
+        producto,
+        leche: "Entera",
+      });
 
-      return carritoActual.map((item) =>
-        item.id === id ? { ...item, cantidad: nuevaCantidad } : item,
-      );
-    });
-  };
-
-  // Elimina un producto del carrito.
-  const eliminarProducto = (id) => {
-    setMensaje("");
-    setCarrito((carritoActual) =>
-      carritoActual.filter((item) => item.id !== id),
-    );
-  };
-
-  // Calcula el importe total del pedido.
-  const total = carrito.reduce(
-    (acumulado, item) => acumulado + item.precio * item.cantidad,
-    0,
-  );
-
-  // Determina el título según la operación.
-  const titulos = {
-    nuevo: "Realizar pedido",
-    agregar: "Agregar productos",
-    modificar: "Modificar pedido",
-  };
-
-  const titulo = titulos[modo] || "Realizar pedido";
-
-  // Confirma el pedido.
-  const confirmarPedido = async () => {
-    if (carrito.length === 0) {
-      setMensaje("Primero agregá algún producto.");
       return;
     }
 
-    // Información que se enviará al componente que utiliza este formulario.
+    agregarLinea(producto);
+  };
+
+  // ==========================================
+  // 8. PROMOCIONES
+  // ==========================================
+
+  const seleccionarPromocion = (promocion) => {
+    setConfiguracion(null);
+    setMensaje("");
+
+    if (promocion.esConfigurable) {
+      setConfiguracion({
+        tipo: "promocion-configurable",
+        promocion,
+        opciones: {},
+        leche: "Entera",
+      });
+
+      return;
+    }
+
+    // Las promociones cerradas también pueden
+    // requerir opciones de sus productos.
+    const necesitaLeche = promocion.componentes.some(
+      (componente) => buscarProducto(componente.productoId)?.permiteLeche,
+    );
+
+    if (necesitaLeche) {
+      setConfiguracion({
+        tipo: "promocion-cerrada",
+        promocion,
+        leche: "Entera",
+      });
+
+      return;
+    }
+
+    agregarLinea(
+      {
+        ...promocion,
+        categoria: "Promociones",
+        tipo: "Combo",
+      },
+      [],
+      promocion.componentes,
+    );
+  };
+
+  const seleccionarOpcionPromocion = (grupoId, opcion) => {
+    setConfiguracion((actual) => ({
+      ...actual,
+      opciones: {
+        ...actual.opciones,
+        [grupoId]: opcion,
+      },
+    }));
+  };
+
+  const cancelarConfiguracion = () => {
+    setConfiguracion(null);
+    setMensaje("");
+  };
+
+  const confirmarConfiguracion = () => {
+    if (!configuracion) return;
+
+    // Producto individual con tipo de leche.
+    if (configuracion.tipo === "producto") {
+      agregarLinea(configuracion.producto, [`Leche ${configuracion.leche}`]);
+
+      setConfiguracion(null);
+      return;
+    }
+
+    const promocion = configuracion.promocion;
+    let componentes = [];
+
+    // Promoción cerrada.
+    if (configuracion.tipo === "promocion-cerrada") {
+      componentes = promocion.componentes.map((componente) => {
+        const producto = buscarProducto(componente.productoId);
+
+        return {
+          ...componente,
+          variaciones: producto?.permiteLeche
+            ? [`Leche ${configuracion.leche}`]
+            : [],
+        };
+      });
+    }
+
+    // Promoción configurable.
+    if (configuracion.tipo === "promocion-configurable") {
+      const seleccionCompleta = promocion.grupos.every(
+        (grupo) => configuracion.opciones[grupo.id],
+      );
+
+      if (!seleccionCompleta) {
+        setMensaje("Tenés que elegir una opción de cada grupo.");
+        return;
+      }
+
+      componentes = promocion.grupos.map((grupo) => {
+        const opcion = configuracion.opciones[grupo.id];
+
+        const producto = buscarProducto(opcion.productoId);
+
+        return {
+          productoId: opcion.productoId,
+          nombre: opcion.nombre,
+          cantidad: 1,
+          variaciones: producto?.permiteLeche
+            ? [`Leche ${configuracion.leche}`]
+            : [],
+        };
+      });
+    }
+
+    agregarLinea(
+      {
+        ...promocion,
+        categoria: "Promociones",
+        tipo: "Combo",
+      },
+      [],
+      componentes,
+    );
+
+    setConfiguracion(null);
+  };
+
+  // ==========================================
+  // 9. CANTIDADES Y EDICIÓN
+  // ==========================================
+
+  const cambiarCantidad = (lineaId, cambio) => {
+    setCarrito((actual) =>
+      actual.map((item) => {
+        if (item.lineaId !== lineaId) return item;
+
+        const nuevaCantidad = item.cantidad + cambio;
+
+        return nuevaCantidad > 0 ? { ...item, cantidad: nuevaCantidad } : item;
+      }),
+    );
+  };
+
+  const iniciarEdicion = (item) => {
+    setLineaEnEdicion(item.lineaId);
+    setCantidadTemporal(item.cantidad);
+    setMensaje("");
+  };
+
+  const guardarEdicion = (lineaId) => {
+    if (
+      !Number.isInteger(Number(cantidadTemporal)) ||
+      Number(cantidadTemporal) < 1
+    ) {
+      setMensaje("La cantidad debe ser como mínimo 1.");
+      return;
+    }
+
+    setCarrito((actual) =>
+      actual.map((item) =>
+        item.lineaId === lineaId
+          ? {
+              ...item,
+              cantidad: Number(cantidadTemporal),
+            }
+          : item,
+      ),
+    );
+
+    setLineaEnEdicion(null);
+    setMensaje("");
+  };
+
+  const cancelarEdicion = () => {
+    setLineaEnEdicion(null);
+    setMensaje("");
+  };
+
+  const eliminarProducto = (lineaId) => {
+    setCarrito((actual) => actual.filter((item) => item.lineaId !== lineaId));
+
+    setLineaEnEdicion(null);
+    setMensaje("");
+  };
+
+  // ==========================================
+  // 10. SOLICITAR ASISTENCIA DEL MOZO
+  // ==========================================
+
+  const solicitarMozo = () => {
+    setMensaje("Solicitud de asistencia registrada (demostración).");
+  };
+
+  // ==========================================
+  // 11. GESTIÓN DE AJUSTES Y ANULACIONES
+  // ==========================================
+
+  const iniciarGestion = (item, tipo) => {
+    setGestionEnCurso(item.lineaId);
+    setTipoGestion(tipo);
+    setMotivoGestion("");
+    setMensaje("");
+  };
+
+  const cancelarGestion = () => {
+    setGestionEnCurso(null);
+    setTipoGestion("");
+    setMotivoGestion("");
+    setMensaje("");
+  };
+
+  const confirmarGestion = (lineaId) => {
+    if (!motivoGestion.trim()) {
+      setMensaje("Tenés que indicar el motivo del ajuste o la anulación.");
+      return;
+    }
+
+    const nuevaGestion = {
+      tipo: tipoGestion,
+      motivo: motivoGestion.trim(),
+      estado: "pendiente",
+      fecha: new Date().toISOString(),
+    };
+
+    setCarrito((actual) =>
+      actual.map((item) =>
+        item.lineaId === lineaId
+          ? {
+              ...item,
+              gestiones: [...(item.gestiones || []), nuevaGestion],
+            }
+          : item,
+      ),
+    );
+
+    setGestionEnCurso(null);
+    setTipoGestion("");
+    setMotivoGestion("");
+
+    setMensaje("La solicitud de gestión quedó registrada.");
+  };
+
+  // ==========================================
+  // 12. TOTAL Y CONFIRMACIÓN
+  // ==========================================
+
+  const total = carrito.reduce((acumulado, item) => {
+    const cantidad =
+      lineaEnEdicion === item.lineaId
+        ? Number(cantidadTemporal)
+        : item.cantidad;
+
+    return acumulado + item.precio * cantidad;
+  }, 0);
+
+  const hayProductosParaConfirmar =
+    modo === "agregar"
+      ? carrito.some((item) => item.origen === "nuevo")
+      : carrito.length > 0;
+
+  const confirmarPedido = async () => {
+    if (lineaEnEdicion) {
+      setMensaje("Primero guardá o cancelá la edición.");
+      return;
+    }
+
+    if (gestionEnCurso) {
+      setMensaje("Primero confirmá o cancelá la gestión pendiente.");
+      return;
+    }
+
+    if (configuracion) {
+      setMensaje("Primero confirmá o cancelá la configuración abierta.");
+      return;
+    }
+
+    if (!hayProductosParaConfirmar) {
+      setMensaje("Agregá al menos un producto al pedido.");
+      return;
+    }
+
     const pedido = {
       mesa,
       rol,
@@ -162,196 +573,738 @@ const OrderForm = ({
       total,
     };
 
-    console.log("Pedido a enviar:", pedido);
-
-    // Si todavía no conectamos el backend, mostramos
-    // un mensaje aclarando que la confirmación es de prueba.
-    if (!onConfirmar) {
-      setMensaje(
-        "Pedido preparado correctamente. Todavía no se envió al servidor.",
-      );
-      console.log("Pedido de prueba:", pedido);
-      return;
-    }
-
     try {
-      await onConfirmar(pedido);
+      if (onConfirmar) {
+        await onConfirmar(pedido);
+      } else {
+        console.log("Pedido de prueba:", pedido);
+      }
+
       setMensaje("Pedido confirmado correctamente.");
     } catch (error) {
       console.error("Error al confirmar el pedido:", error);
-      setMensaje("No se pudo confirmar el pedido. Intentá nuevamente.");
+
+      setMensaje("No se pudo confirmar el pedido.");
     }
   };
 
+  const titulo =
+    modo === "nuevo"
+      ? "Nuevo pedido"
+      : modo === "agregar"
+        ? "Agregar productos al pedido"
+        : "Modificar pedido";
+
+  // ==========================================
+  // 13. VISTA
+  // ==========================================
+
   return (
-    <main className="min-h-screen bg-base-200 px-4 py-6 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <header className="mb-6">
-          <h1 className="text-2xl font-bold sm:text-3xl">{titulo}</h1>
+    <main className="container mx-auto max-w-5xl p-4">
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold">{titulo}</h1>
 
-          <p className="mt-2 text-base-content/70">Mesa Nº {mesa}</p>
-        </header>
+        {mesa && <p className="text-base-content/70">Mesa: {mesa}</p>}
+      </header>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Catálogo */}
-          <section className="lg:col-span-2">
-            <h2 className="mb-3 text-lg font-semibold">Menú</h2>
+      {/* MENÚ */}
+      <section className="mb-6">
+        <h2 className="mb-3 text-xl font-semibold">Menú</h2>
 
-            {/* Categorías */}
-            <div className="mb-5 flex flex-wrap gap-2">
-              {categorias.map((categoria) => (
-                <button
-                  key={categoria}
-                  type="button"
-                  onClick={() => setCategoriaSeleccionada(categoria)}
-                  className={`btn btn-sm sm:btn-md ${
-                    categoriaSeleccionada === categoria
-                      ? "btn-primary"
-                      : "btn-outline"
-                  }`}
-                  aria-pressed={categoriaSeleccionada === categoria}
-                >
-                  {categoria}
-                </button>
-              ))}
-            </div>
+        <div className="flex flex-wrap gap-2">
+          {categorias.map((categoria) => (
+            <button
+              key={categoria}
+              type="button"
+              className={`btn btn-sm ${
+                categoriaSeleccionada === categoria
+                  ? "btn-primary"
+                  : "btn-outline"
+              }`}
+              onClick={() => seleccionarCategoria(categoria)}
+            >
+              {categoria}
+            </button>
+          ))}
+        </div>
+      </section>
 
-            {/* Productos disponibles */}
+      {/* PRODUCTOS Y PROMOCIONES */}
+      <section className="mb-8">
+        {categoriaSeleccionada === "Promociones" ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {promociones.map((promocion) => (
+              <article
+                key={promocion.id}
+                className="card border border-base-300 bg-base-100 shadow-sm"
+              >
+                <div className="card-body">
+                  <h3 className="card-title text-lg">{promocion.nombre}</h3>
 
-            <h2 className="mb-3 text-lg font-semibold">
-              Productos disponibles
-            </h2>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {productosFiltrados.map((producto) => (
+                  <p className="text-sm text-base-content/70">
+                    {promocion.descripcion}
+                  </p>
+
+                  <p className="text-lg font-bold text-primary">
+                    ${promocion.precio.toLocaleString("es-AR")}
+                  </p>
+
+                  {!promocion.esConfigurable && (
+                    <ul className="list-inside list-disc text-sm">
+                      {promocion.componentes.map((componente, index) => (
+                        <li key={index}>
+                          {componente.cantidad} x {componente.nombre}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {!promocion.esConfigurable &&
+                    configuracion?.tipo === "promocion-cerrada" &&
+                    configuracion.promocion.id === promocion.id && (
+                      <div className="mt-3 rounded-lg bg-base-200 p-3">
+                        <p className="mb-2 font-medium">
+                          La promoción incluye café con leche. ¿Qué tipo de
+                          leche preferís?
+                        </p>
+
+                        <div className="flex flex-wrap gap-4">
+                          {["Entera", "Descremada"].map((leche) => (
+                            <label
+                              key={leche}
+                              className="label cursor-pointer gap-2"
+                            >
+                              <input
+                                type="radio"
+                                name={`lechePromo-${promocion.id}`}
+                                className="radio radio-primary"
+                                checked={configuracion.leche === leche}
+                                onChange={() =>
+                                  setConfiguracion((actual) => ({
+                                    ...actual,
+                                    leche,
+                                  }))
+                                }
+                              />
+                              Leche {leche.toLowerCase()}
+                            </label>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm flex-1"
+                            onClick={cancelarConfiguracion}
+                          >
+                            Cancelar
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm flex-1"
+                            onClick={confirmarConfiguracion}
+                          >
+                            Agregar promoción
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                  {promocion.esConfigurable && (
+                    <span className="badge badge-info">
+                      Elegí los componentes
+                    </span>
+                  )}
+
+                  {promocion.esConfigurable &&
+                    configuracion?.tipo === "promocion-configurable" &&
+                    configuracion.promocion.id === promocion.id && (
+                      <div className="mt-3 rounded-lg bg-base-200 p-3">
+                        {configuracion.promocion.grupos.map((grupo) => (
+                          <div
+                            key={grupo.id}
+                            className="mt-3"
+                          >
+                            <h4 className="mb-2 font-semibold">
+                              {grupo.nombre}
+                            </h4>
+
+                            <div className="flex flex-col gap-2">
+                              {grupo.opciones.map((opcion) => (
+                                <label
+                                  key={opcion.productoId}
+                                  className="label cursor-pointer justify-start gap-3"
+                                >
+                                  <input
+                                    type="radio"
+                                    name={`promocion-${grupo.id}`}
+                                    className="radio radio-primary"
+                                    checked={
+                                      configuracion.opciones[grupo.id]
+                                        ?.productoId === opcion.productoId
+                                    }
+                                    onChange={() =>
+                                      seleccionarOpcionPromocion(
+                                        grupo.id,
+                                        opcion,
+                                      )
+                                    }
+                                  />
+
+                                  <span>{opcion.nombre}</span>
+                                </label>
+                              ))}
+                            </div>
+
+                            {grupo.id === "bebida" &&
+                              configuracion.opciones.bebida &&
+                              buscarProducto(
+                                configuracion.opciones.bebida.productoId,
+                              )?.permiteLeche && (
+                                <div className="mt-3 rounded-lg bg-base-100 p-3">
+                                  <p className="mb-2 font-medium">
+                                    ¿Qué tipo de leche preferís?
+                                  </p>
+
+                                  <div className="flex flex-wrap gap-4">
+                                    {["Entera", "Descremada"].map((leche) => (
+                                      <label
+                                        key={leche}
+                                        className="label cursor-pointer gap-2"
+                                      >
+                                        <input
+                                          type="radio"
+                                          name={`lechePromo-${promocion.id}`}
+                                          className="radio radio-primary"
+                                          checked={
+                                            configuracion.leche === leche
+                                          }
+                                          onChange={() =>
+                                            setConfiguracion((actual) => ({
+                                              ...actual,
+                                              leche,
+                                            }))
+                                          }
+                                        />
+
+                                        {leche}
+                                      </label>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                          </div>
+                        ))}
+
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm flex-1"
+                            onClick={cancelarConfiguracion}
+                          >
+                            Cancelar
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm flex-1"
+                            onClick={confirmarConfiguracion}
+                          >
+                            Confirmar y agregar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                  {(!configuracion ||
+                    configuracion.promocion?.id !== promocion.id) && (
+                    <div className="card-actions mt-2">
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm w-full"
+                        onClick={() => seleccionarPromocion(promocion)}
+                      >
+                        {promocion.esConfigurable
+                          ? "Configurar promoción"
+                          : "Agregar"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {productos
+              .filter(
+                (producto) => producto.categoria === categoriaSeleccionada,
+              )
+              .map((producto) => (
                 <article
                   key={producto.id}
                   className="card border border-base-300 bg-base-100 shadow-sm"
                 >
-                  <div className="card-body p-4">
-                    <h3 className="card-title text-base">{producto.nombre}</h3>
+                  <div className="card-body">
+                    <h3 className="card-title text-lg">{producto.nombre}</h3>
 
-                    <p className="text-sm text-base-content/60">
+                    <p className="text-sm text-base-content/70">
                       {producto.tipo}
                     </p>
 
-                    <p className="text-lg font-semibold">
+                    <p className="text-lg font-bold text-primary">
                       ${producto.precio.toLocaleString("es-AR")}
                     </p>
 
-                    <div className="card-actions mt-2 justify-end ">
-                      <button
-                        type="button"
-                        onClick={() => agregarProducto(producto)}
-                        className="btn btn-primary btn-sm w-full "
-                      >
-                        Agregar
-                      </button>
-                    </div>
+                    {/* Café con leche: la elección del tipo de leche
+                        se muestra dentro de la misma tarjeta. */}
+                    {configuracion?.tipo === "producto" &&
+                    configuracion.producto.id === producto.id ? (
+                      <div className="mt-3 rounded-lg bg-base-200 p-3">
+                        <p className="mb-2 font-medium">
+                          ¿Qué tipo de leche preferís?
+                        </p>
+
+                        <div className="flex flex-wrap gap-4">
+                          {["Entera", "Descremada"].map((leche) => (
+                            <label
+                              key={leche}
+                              className="label cursor-pointer gap-2"
+                            >
+                              <input
+                                type="radio"
+                                name={`lecheProducto-${producto.id}`}
+                                className="radio radio-primary"
+                                checked={configuracion.leche === leche}
+                                onChange={() =>
+                                  setConfiguracion((actual) => ({
+                                    ...actual,
+                                    leche,
+                                  }))
+                                }
+                              />
+                              Leche {leche.toLowerCase()}
+                            </label>
+                          ))}
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm flex-1"
+                            onClick={cancelarConfiguracion}
+                          >
+                            Cancelar
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm flex-1"
+                            onClick={confirmarConfiguracion}
+                          >
+                            Agregar
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="card-actions mt-2">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm w-full"
+                          onClick={() => seleccionarProducto(producto)}
+                        >
+                          Agregar
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </article>
               ))}
-            </div>
-          </section>
+          </div>
+        )}
+      </section>
 
-          {/* Resumen del pedido */}
-          <aside className="h-fit rounded-2xl bg-base-100 p-5 shadow-sm">
-            <h2 className="mb-4 text-xl font-semibold">Tu pedido</h2>
+      {/* RESUMEN DEL PEDIDO */}
+      <section className="card border border-base-300 bg-base-100 shadow-sm">
+        <div className="card-body">
+          <h2 className="card-title text-xl">Resumen del pedido</h2>
 
-            {carrito.length === 0 ? (
-              <p className="text-sm text-base-content/60">
-                Todavía no agregaste productos.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-4 ">
-                {carrito.map((item) => (
-                  <li
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 pb-3"
+          {carrito.length === 0 ? (
+            <p className="text-base-content/60">
+              Todavía no agregaste productos.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {carrito.map((item) => {
+                const bloqueado = estaBloqueado(item);
+                const editando = lineaEnEdicion === item.lineaId;
+
+                const esProductoNuevo = item.origen === "nuevo";
+
+                const esPendiente = item.estado === "pendiente";
+
+                const puedeEditarComensal =
+                  esComensal &&
+                  modo === "modificar" &&
+                  item.origen === "existente" &&
+                  esPendiente;
+
+                const puedeEditarMozo =
+                  esMozo &&
+                  modo === "modificar" &&
+                  item.origen === "existente" &&
+                  esPendiente;
+
+                const mostrarControlesDirectos =
+                  esProductoNuevo ||
+                  (modo === "nuevo" && item.origen !== "existente") ||
+                  puedeEditarMozo;
+
+                const esReferenciaEnAgregar =
+                  modo === "agregar" && item.origen === "existente";
+
+                const cantidadVisible = editando
+                  ? cantidadTemporal
+                  : item.cantidad;
+
+                const subtotal = item.precio * Number(cantidadVisible);
+
+                return (
+                  <article
+                    key={item.lineaId}
+                    className="rounded-lg border border-base-300 p-3"
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">{item.nombre}</p>
+                    {/* INFORMACIÓN DEL PRODUCTO Y CONTROLES */}
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold">{item.nombre}</h3>
 
-                      <p className="text-sm text-base-content/70">
-                        ${item.precio.toLocaleString("es-AR")} c/u
-                      </p>
+                        {item.tipo && (
+                          <p className="text-sm text-base-content/60">
+                            {item.tipo}
+                          </p>
+                        )}
+
+                        {item.variaciones?.length > 0 && (
+                          <p className="text-sm text-base-content/70">
+                            {item.variaciones.join(", ")}
+                          </p>
+                        )}
+
+                        {item.componentes?.length > 0 && (
+                          <div className="mt-2 text-sm">
+                            <p className="font-medium">Componentes:</p>
+
+                            <ul className="list-inside list-disc">
+                              {item.componentes.map((componente, index) => (
+                                <li key={index}>
+                                  {componente.cantidad || 1} x{" "}
+                                  {componente.nombre}
+                                  {componente.variaciones?.length > 0 &&
+                                    ` (${componente.variaciones.join(", ")})`}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        {/* Estado visible directamente, sin
+                            anteponer la palabra "Estado". */}
+                        {item.origen === "existente" && (
+                          <div className="mt-2">
+                            <span
+                              className={`badge ${obtenerColorEstado(
+                                item.estado,
+                              )}`}
+                            >
+                              {obtenerNombreEstado(item.estado)}
+                            </span>
+                          </div>
+                        )}
+
+                        {esProductoNuevo && (
+                          <div className="mt-2">
+                            <span className="badge badge-success">Nuevo</span>
+                          </div>
+                        )}
+
+                        <p className="mt-2 text-sm font-medium">
+                          ${subtotal.toLocaleString("es-AR")}
+                        </p>
+                      </div>
+
+                      {/* CONTROLES DIRECTOS */}
+                      {mostrarControlesDirectos && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-outline"
+                            disabled={item.cantidad <= 1}
+                            onClick={() => cambiarCantidad(item.lineaId, -1)}
+                          >
+                            −
+                          </button>
+
+                          <span className="min-w-5 text-center font-semibold">
+                            {item.cantidad}
+                          </span>
+
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-outline"
+                            onClick={() => cambiarCantidad(item.lineaId, 1)}
+                          >
+                            +
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-xs btn-error btn-outline"
+                            onClick={() => eliminarProducto(item.lineaId)}
+                          >
+                            Quitar
+                          </button>
+                        </div>
+                      )}
+
+                      {/* PRECIO UNITARIO */}
+                      <div className="text-right text-sm text-base-content/60">
+                        <p>${item.precio.toLocaleString("es-AR")} c/u</p>
+                      </div>
                     </div>
 
-                    {/* Controles de cantidad */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="join">
+                    {/* COMENSAL: PRODUCTO PENDIENTE */}
+                    {puedeEditarComensal && !editando && (
+                      <div className="mt-3">
                         <button
                           type="button"
-                          className="btn btn-square btn-xs join-item sm:btn-sm "
+                          className="btn btn-sm btn-outline"
+                          onClick={() => iniciarEdicion(item)}
+                        >
+                          Editar
+                        </button>
+                      </div>
+                    )}
+
+                    {puedeEditarComensal && editando && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-outline"
+                          disabled={cantidadTemporal <= 1}
                           onClick={() =>
-                            cambiarCantidad(item.id, item.cantidad - 1)
+                            setCantidadTemporal((actual) =>
+                              Math.max(1, Number(actual) - 1),
+                            )
                           }
-                          aria-label={`Disminuir cantidad de ${item.nombre}`}
                         >
                           −
                         </button>
 
-                        <span className="btn btn-sm join-item no-animation min-w-8">
-                          {item.cantidad}
+                        <span className="min-w-5 text-center font-semibold">
+                          {cantidadTemporal}
                         </span>
 
                         <button
                           type="button"
-                          className="btn btn-square btn-xs join-item sm:btn-sm "
+                          className="btn btn-xs btn-outline"
                           onClick={() =>
-                            cambiarCantidad(item.id, item.cantidad + 1)
+                            setCantidadTemporal((actual) => Number(actual) + 1)
                           }
-                          aria-label={`Aumentar cantidad de ${item.nombre}`}
                         >
                           +
                         </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-error btn-outline"
+                          onClick={() => eliminarProducto(item.lineaId)}
+                        >
+                          Quitar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-ghost"
+                          onClick={cancelarEdicion}
+                        >
+                          Cancelar
+                        </button>
+
+                        <button
+                          type="button"
+                          className="btn btn-xs btn-primary"
+                          onClick={() => guardarEdicion(item.lineaId)}
+                        >
+                          Guardar
+                        </button>
                       </div>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => eliminarProducto(item.id)}
-                        className="btn   btn-ghost btn-xs  text-error sm:btn-sm"
-                        aria-label={`Eliminar ${item.nombre}`}
-                      >
-                        Quitar
-                      </button>
-                    </div>
-                    <p className="w-full text-right font-semibold ">
-                      ${(item.precio * item.cantidad).toLocaleString("es-AR")}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    {/* PRODUCTOS ANTERIORES EN MODO AGREGAR */}
+                    {esReferenciaEnAgregar && (
+                      <p className="mt-2 text-sm text-base-content/60">
+                        Ya solicitado
+                      </p>
+                    )}
 
-            {/* Total */}
-            <div className="mt-5 flex justify-between text-lg font-bold">
-              <span>Total: </span>
-              <span>${total.toLocaleString("es-AR")}</span>
+                    {/* COMENSAL: PRODUCTO EN PREPARACIÓN,
+                        LISTO O ENTREGADO */}
+                    {esComensal &&
+                      modo === "modificar" &&
+                      item.origen === "existente" &&
+                      bloqueado && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-warning btn-outline mt-3"
+                          onClick={solicitarMozo}
+                        >
+                          Llamar al mozo
+                        </button>
+                      )}
+
+                    {/* MOZO: GESTIONAR PRODUCTOS BLOQUEADOS */}
+                    {esMozo &&
+                      modo === "modificar" &&
+                      item.origen === "existente" &&
+                      bloqueado && (
+                        <div className="mt-3">
+                          {gestionEnCurso !== item.lineaId ? (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline btn-warning"
+                                onClick={() => iniciarGestion(item, "ajuste")}
+                              >
+                                Gestionar ajuste
+                              </button>
+
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline btn-error"
+                                onClick={() =>
+                                  iniciarGestion(item, "anulacion")
+                                }
+                              >
+                                Gestionar anulación
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="rounded-lg bg-base-200 p-3">
+                              <h4 className="font-semibold">
+                                {tipoGestion === "ajuste"
+                                  ? "Registrar ajuste"
+                                  : "Registrar anulación"}
+                              </h4>
+
+                              <p className="mt-1 text-sm text-base-content/70">
+                                Indicá el motivo de esta gestión.
+                              </p>
+
+                              <textarea
+                                className="textarea textarea-bordered mt-2 w-full"
+                                rows={2}
+                                placeholder="Escribí el motivo..."
+                                value={motivoGestion}
+                                onChange={(event) =>
+                                  setMotivoGestion(event.target.value)
+                                }
+                              />
+
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={cancelarGestion}
+                                >
+                                  Cancelar
+                                </button>
+
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm ${
+                                    tipoGestion === "anulacion"
+                                      ? "btn-error"
+                                      : "btn-warning"
+                                  }`}
+                                  onClick={() => confirmarGestion(item.lineaId)}
+                                >
+                                  Registrar motivo
+                                </button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Historial local de gestiones */}
+                          {item.gestiones?.length > 0 && (
+                            <div className="mt-3 rounded-lg border border-base-300 p-2">
+                              <p className="text-sm font-semibold">
+                                Gestiones registradas
+                              </p>
+
+                              {item.gestiones.map((gestion, index) => (
+                                <div
+                                  key={index}
+                                  className="mt-2 text-sm"
+                                >
+                                  <span className="font-medium">
+                                    {gestion.tipo === "ajuste"
+                                      ? "Ajuste"
+                                      : "Anulación"}
+                                  </span>
+
+                                  <span className="badge badge-warning ml-2">
+                                    Pendiente
+                                  </span>
+
+                                  <p className="text-base-content/70">
+                                    Motivo: {gestion.motivo}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                  </article>
+                );
+              })}
             </div>
+          )}
 
-            {/* Mensaje */}
-            {mensaje && (
-              <p
-                role="status"
-                className="mt-4 rounded-lg bg-base-200 p-3 text-sm"
-              >
-                {mensaje}
-              </p>
-            )}
+          <div className="divider" />
 
-            {/* Confirmación */}
+          {/* TOTAL */}
+          <div className="flex justify-between text-xl font-bold">
+            <span>Total</span>
 
-            <button
-              type="button"
-              onClick={confirmarPedido}
-              className="btn btn-primary mt-5 w-full"
-              disabled={carrito.length === 0}
-            >
-              Confirmar pedido
-            </button>
-          </aside>
+            <span>${total.toLocaleString("es-AR")}</span>
+          </div>
+
+          {/* MENSAJES */}
+          {mensaje && (
+            <div className="alert alert-info mt-3">
+              <span>{mensaje}</span>
+            </div>
+          )}
+
+          {/* CONFIRMAR PEDIDO */}
+          <button
+            type="button"
+            className="btn btn-primary mt-4 w-full"
+            disabled={
+              !hayProductosParaConfirmar ||
+              Boolean(lineaEnEdicion) ||
+              Boolean(gestionEnCurso) ||
+              Boolean(configuracion)
+            }
+            onClick={confirmarPedido}
+          >
+            Confirmar pedido
+          </button>
         </div>
-      </div>
+      </section>
     </main>
   );
 };
