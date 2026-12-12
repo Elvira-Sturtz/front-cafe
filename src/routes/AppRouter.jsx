@@ -5,6 +5,8 @@ import GuestOrderPage from "../pages/Comensal/GuestOrderPage";
 
 import WaiterOrderPage from "../pages/Mozo/WaiterOrderPage";
 
+import KdsPage from "../pages/Barra/KdsPage";
+
 const AppRouter = () => {
   return (
     <Routes>
@@ -22,6 +24,12 @@ const AppRouter = () => {
       <Route
         path="/mozo/pedido"
         element={<WaiterOrderPage />}
+      />
+
+      {/* Rutas de la barra */}
+      <Route
+        path="/kds"
+        element={<KdsPage />}
       />
     </Routes>
   );

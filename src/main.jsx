@@ -9,7 +9,7 @@ import Navbar from "./components/Navbar/Navbar.jsx";
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
-      <div className="w-full max-w-[1000px] mx-auto px-3.5 ">
+      <div className="w-full max-w-none mx-auto px-3.5 ">
         <Navbar />
         <App />
       </div>
