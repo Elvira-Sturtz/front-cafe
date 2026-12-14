@@ -1,8 +1,6 @@
-// Pedido de ejemplo para probar las operaciones
-// agregar y modificar.
-//
-// Estos datos son temporales. Más adelante vendrán
-// desde el backend.
+// Pedido de ejemplo de la mesa 3.
+// Los productos y cantidades coinciden con
+// la comanda inicial de comandasKDS.js.
 
 export const pedidoPrueba = [
   {
@@ -14,15 +12,28 @@ export const pedidoPrueba = [
     precio: 2500,
     cantidad: 2,
     estado: "pendiente",
+    variaciones: ["Leche Descremada"],
   },
   {
     lineaId: "pedido-2",
+    id: 4,
+    nombre: "Tostado de jamón y queso",
+    categoria: "Acompañamientos",
+    tipo: "Salado",
+    precio: 4500,
+    cantidad: 1,
+    estado: "pendiente",
+    variaciones: [],
+  },
+  {
+    lineaId: "pedido-3",
     id: 3,
     nombre: "Medialunas",
     categoria: "Acompañamientos",
     tipo: "Dulce",
     precio: 1800,
-    cantidad: 1,
-    estado: "en_preparacion",
+    cantidad: 2,
+    estado: "pendiente",
+    variaciones: [],
   },
 ];

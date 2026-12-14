@@ -11,7 +11,7 @@ export const comandasKDS = [
         nombre: "Tostado de jamón y queso",
         cantidad: 1,
         estacion: "pasteleria",
-        tipo: "Caliente",
+        tipo: "Salado",
         ordenPreparacion: 1,
         estado: "pendiente",
         variaciones: [],

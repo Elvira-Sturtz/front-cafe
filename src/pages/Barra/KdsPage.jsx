@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { comandasKDS as comandasIniciales } from "../../data/comandasKDS";
+import { useCafe } from "../../context/CafeContext.jsx";
 
 const obtenerNombreEstado = (estado) => {
   const nombres = {
@@ -21,7 +21,6 @@ const obtenerColorEstado = (estado) => {
   return colores[estado] || "badge-ghost";
 };
 
-// Formatear la fecha y hora para Argentina.
 const formatearFechaHora = (fecha) => {
   if (!fecha) return "No registrada";
 
@@ -31,7 +30,6 @@ const formatearFechaHora = (fecha) => {
   }).format(new Date(fecha));
 };
 
-// Obtener la fecha local en formato YYYY-MM-DD.
 const obtenerFechaLocal = (fecha) => {
   const fechaObjeto = new Date(fecha);
 
@@ -51,38 +49,24 @@ const copiarComandas = (comandas) =>
   }));
 
 const KDSPage = () => {
-  const [comandas, setComandas] = useState(() =>
-    copiarComandas(comandasIniciales),
-  );
+  // Los datos y la última acción se comparten desde CafeContext.
+  const { comandas, guardarAccionKDS, ultimaAccionKDS, deshacerAccionKDS } =
+    useCafe();
+
+  useEffect(() => {
+    console.log("COMANDAS QUE RECIBE EL KDS:", comandas);
+  }, [comandas]);
 
   const [filtro, setFiltro] = useState("todas");
   const [vista, setVista] = useState("activas");
-  const [ultimaAccion, setUltimaAccion] = useState(null);
 
-  // Estados para las búsquedas del historial.
   const [busquedaPedido, setBusquedaPedido] = useState("");
   const [busquedaMesa, setBusquedaMesa] = useState("");
   const [fechaHistorial, setFechaHistorial] = useState("");
 
-  // Ocultar el aviso de deshacer después de 6 segundos.
-  useEffect(() => {
-    if (!ultimaAccion) return;
-
-    const temporizador = setTimeout(() => {
-      setUltimaAccion(null);
-    }, 6000);
-
-    return () => clearTimeout(temporizador);
-  }, [ultimaAccion]);
-
   // Guardar el estado anterior y aplicar una acción.
   const aplicarAccion = (nuevasComandas, descripcion) => {
-    setUltimaAccion({
-      estadoAnterior: copiarComandas(comandas),
-      descripcion,
-    });
-
-    setComandas(nuevasComandas);
+    guardarAccionKDS(nuevasComandas, descripcion);
   };
 
   // Cambiar el estado de un producto individual.
@@ -99,7 +83,6 @@ const KDSPage = () => {
 
     item.estado = nuevoEstado;
 
-    // Comprobar si la comanda terminó.
     const comandaOriginal = comandas.find(
       (comanda) => comanda.id === comandaId,
     );
@@ -112,7 +95,6 @@ const KDSPage = () => {
       (item) => item.estado === "listo",
     );
 
-    // Registrar fecha y hora al terminar todos los productos.
     if (!estabaCompleta && ahoraEstaCompleta) {
       comanda.fechaFinalizacion = new Date().toISOString();
     }
@@ -162,7 +144,6 @@ const KDSPage = () => {
       item.estado = nuevoEstado;
     });
 
-    // Registrar la finalización de todas las estaciones.
     const ahoraEstaCompleta = comanda.items.every(
       (item) => item.estado === "listo",
     );
@@ -177,14 +158,6 @@ const KDSPage = () => {
         ? `Se inició la preparación de ${itemsAfectados.length} producto(s)`
         : `Se marcaron ${itemsAfectados.length} producto(s) como listos`,
     );
-  };
-
-  // Deshacer la última acción realizada.
-  const deshacerAccion = () => {
-    if (!ultimaAccion) return;
-
-    setComandas(copiarComandas(ultimaAccion.estadoAnterior));
-    setUltimaAccion(null);
   };
 
   // Separar las comandas activas de las terminadas.
@@ -248,7 +221,6 @@ const KDSPage = () => {
     })
     .filter((comanda) => comanda.items.length > 0);
 
-  // Limpiar las búsquedas del historial.
   const limpiarFiltrosHistorial = () => {
     setBusquedaPedido("");
     setBusquedaMesa("");
@@ -272,14 +244,12 @@ const KDSPage = () => {
 
         <div className="flex items-center gap-2 rounded-lg bg-base-100 px-3 py-2 shadow-sm">
           <span className="h-3 w-3 rounded-full bg-success"></span>
-
           <span className="text-sm font-medium">Modo de prueba</span>
         </div>
       </header>
 
       {/* Resumen, vistas y filtros */}
       <section className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {/* Selector de vistas */}
         <div className="flex flex-wrap gap-2">
           <button
             className={`btn btn-sm ${
@@ -300,7 +270,6 @@ const KDSPage = () => {
           </button>
         </div>
 
-        {/* Cantidad de comandas visibles */}
         <div className="rounded-lg bg-base-100 px-4 py-3 shadow-sm">
           <p className="text-sm text-base-content/70">
             {vista === "activas" ? "Comandas activas" : "Comandas terminadas"}
@@ -309,7 +278,6 @@ const KDSPage = () => {
           <p className="text-2xl font-bold">{comandasFiltradas.length}</p>
         </div>
 
-        {/* Filtros por estación */}
         <div className="flex flex-wrap gap-2">
           <button
             className={`btn btn-sm ${
@@ -352,7 +320,6 @@ const KDSPage = () => {
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Buscar por número de pedido */}
             <label className="form-control">
               <span className="label-text mb-1 font-medium">
                 Número de pedido
@@ -367,7 +334,6 @@ const KDSPage = () => {
               />
             </label>
 
-            {/* Buscar por número de mesa */}
             <label className="form-control">
               <span className="label-text mb-1 font-medium">
                 Número de mesa
@@ -382,7 +348,6 @@ const KDSPage = () => {
               />
             </label>
 
-            {/* Filtrar por fecha */}
             <label className="form-control">
               <span className="label-text mb-1 font-medium">
                 Fecha de finalización
@@ -397,7 +362,6 @@ const KDSPage = () => {
             </label>
           </div>
 
-          {/* Limpiar búsquedas */}
           {hayFiltrosHistorial && (
             <div className="mt-4 flex justify-end">
               <button
@@ -470,7 +434,6 @@ const KDSPage = () => {
                   <span>{comanda.hora}</span>
                 </div>
 
-                {/* Fecha y hora de finalización */}
                 {comandaCompleta && comanda.fechaFinalizacion && (
                   <div className="mt-3 rounded-md bg-success/10 px-3 py-2">
                     <p className="text-sm font-medium text-success">
@@ -497,7 +460,6 @@ const KDSPage = () => {
                         : "border-base-300 bg-base-100"
                     }`}
                   >
-                    {/* Cantidad, nombre y estado */}
                     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2">
                       <span className="shrink-0 text-xl font-bold tabular-nums">
                         {item.cantidad}
@@ -522,7 +484,6 @@ const KDSPage = () => {
                       </span>
                     </div>
 
-                    {/* Variaciones del producto */}
                     {item.variaciones?.length > 0 && (
                       <div className="mt-2 rounded-md bg-base-200 p-2">
                         {item.variaciones.map((variacion, index) => (
@@ -536,14 +497,12 @@ const KDSPage = () => {
                       </div>
                     )}
 
-                    {/* Referencia a la promoción */}
                     {item.promoOrigen && (
                       <p className="mt-2 text-xs text-primary">
                         Incluido en: {item.promoOrigen}
                       </p>
                     )}
 
-                    {/* Estación correspondiente */}
                     <div className="mt-2">
                       <span className="badge badge-ghost">
                         {item.estacion === "cafeteria"
@@ -636,19 +595,18 @@ const KDSPage = () => {
         </div>
       )}
 
-      {/* Aviso temporal para deshacer */}
-      {ultimaAccion && (
+      {/* Aviso para deshacer */}
+      {ultimaAccionKDS && (
         <div className="toast toast-end toast-bottom z-50">
           <div className="alert shadow-lg">
             <div className="flex flex-col gap-1">
               <span className="font-semibold">Acción realizada</span>
-
-              <span className="text-sm">{ultimaAccion.descripcion}</span>
+              <span className="text-sm">{ultimaAccionKDS.descripcion}</span>
             </div>
 
             <button
               className="btn btn-sm btn-outline"
-              onClick={deshacerAccion}
+              onClick={deshacerAccionKDS}
             >
               Deshacer
             </button>

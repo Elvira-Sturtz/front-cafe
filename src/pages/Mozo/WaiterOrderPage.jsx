@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import OrderForm from "../../components/Order/OrderForm";
-import { pedidoPrueba } from "../../data/pedidosPrueba";
+import { useCafe } from "../../context/CafeContext";
 
 // Mesas de ejemplo.
 // Más adelante se consultarán desde el backend.
@@ -11,8 +11,14 @@ const mesasOcupadas = ["03", "04", "06", "07"];
 
 const WaiterOrderPage = () => {
   const [modo, setModo] = useState("nuevo");
-
   const [mesaSeleccionada, setMesaSeleccionada] = useState("");
+
+  const {
+    agregarPedido,
+    agregarProductosPedido,
+    actualizarPedido,
+    buscarPedidoPorMesa,
+  } = useCafe();
 
   // Para un pedido nuevo se muestran mesas libres.
   // Para agregar o modificar se muestran mesas ocupadas.
@@ -22,6 +28,33 @@ const WaiterOrderPage = () => {
   const cambiarModo = (nuevoModo) => {
     setModo(nuevoModo);
     setMesaSeleccionada("");
+  };
+
+  // Buscamos el pedido de la mesa seleccionada.
+  const pedidoExistente =
+    mesaSeleccionada && modo !== "nuevo"
+      ? buscarPedidoPorMesa(mesaSeleccionada)
+      : undefined;
+
+  // Cargamos los productos del pedido existente.
+  const pedidoInicial = modo === "nuevo" ? undefined : pedidoExistente?.items;
+
+  // Definimos qué función se ejecuta al confirmar.
+  const confirmarPedido = () => {
+    if (modo === "nuevo") {
+      return agregarPedido;
+    }
+
+    if (modo === "agregar" && pedidoExistente) {
+      return (datosPedido) =>
+        agregarProductosPedido(pedidoExistente.id, datosPedido);
+    }
+
+    if (modo === "modificar" && pedidoExistente) {
+      return (datosPedido) => actualizarPedido(pedidoExistente.id, datosPedido);
+    }
+
+    return undefined;
   };
 
   // Si ya se seleccionó una mesa, mostramos el formulario.
@@ -36,13 +69,20 @@ const WaiterOrderPage = () => {
           ← Volver a seleccionar mesa
         </button>
 
-        <OrderForm
-          key={`${mesaSeleccionada}-${modo}`}
-          mesa={mesaSeleccionada}
-          rol="mozo"
-          modo={modo}
-          pedidoInicial={modo === "nuevo" ? undefined : pedidoPrueba}
-        />
+        {!pedidoExistente && modo !== "nuevo" ? (
+          <div className="alert alert-warning m-4">
+            No se encontró un pedido para esta mesa.
+          </div>
+        ) : (
+          <OrderForm
+            key={`${mesaSeleccionada}-${modo}`}
+            mesa={mesaSeleccionada}
+            rol="mozo"
+            modo={modo}
+            pedidoInicial={pedidoInicial}
+            onConfirmar={confirmarPedido()}
+          />
+        )}
       </div>
     );
   }
@@ -60,7 +100,7 @@ const WaiterOrderPage = () => {
 
         <section className="rounded-2xl bg-base-100 p-5 shadow-sm sm:p-8">
           {/* Operaciones */}
-          <div className="mb-6 flex flex-col gap-3 ">
+          <div className="mb-6 flex flex-col gap-3">
             <button
               type="button"
               onClick={() => cambiarModo("nuevo")}

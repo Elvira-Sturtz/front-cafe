@@ -1,19 +1,29 @@
 import { useNavigate, useParams } from "react-router-dom";
+import { useCafe } from "../../context/CafeContext.jsx";
 
 const TableHubPage = () => {
   const { numero } = useParams();
   const navigate = useNavigate();
 
-  // Por ahora es un dato de prueba.
-  // Luego lo obtendremos desde el backend.
-  const pedidoConfirmado = false;
+  const { buscarPedidoPorMesa, solicitarCuenta } = useCafe();
+
+  // Consultar si la mesa tiene un pedido activo.
+  const pedidoExistente = buscarPedidoPorMesa(numero);
+
+  const pedidoConfirmado = Boolean(pedidoExistente);
+
+  const cuentaSolicitada = pedidoExistente?.estadoCuenta === "solicitada";
 
   const textoAccionPrincipal = pedidoConfirmado
     ? "Agregar productos"
     : "Realizar pedido";
 
   const realizarPedido = () => {
-    navigate(`/mesa/${numero}/pedido`);
+    navigate(
+      pedidoExistente
+        ? `/mesa/${numero}/pedido/agregar`
+        : `/mesa/${numero}/pedido`,
+    );
   };
 
   const modificarPedido = () => {
@@ -21,7 +31,9 @@ const TableHubPage = () => {
   };
 
   const pedirCuenta = () => {
-    navigate(`/mesa/${numero}/cuenta`);
+    if (!pedidoExistente || cuentaSolicitada) return;
+
+    solicitarCuenta(pedidoExistente.id);
   };
 
   const verEstadoPedido = () => {
@@ -39,7 +51,6 @@ const TableHubPage = () => {
 
           <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-base-100 px-5 py-3 shadow-sm">
             <span className="font-semibold">Mesa Nº</span>
-
             <span className="text-xl font-bold">{numero || "—"}</span>
           </div>
         </header>
@@ -53,14 +64,13 @@ const TableHubPage = () => {
           </p>
 
           <div className="flex flex-col gap-4">
-            {/* Realizar pedido */}
+            {/* Realizar o agregar productos */}
             <button
               type="button"
               onClick={realizarPedido}
               className="btn btn-primary btn-lg w-full justify-between"
             >
               {textoAccionPrincipal}
-
               <span aria-hidden="true">→</span>
             </button>
 
@@ -75,17 +85,6 @@ const TableHubPage = () => {
               <span aria-hidden="true">→</span>
             </button>
 
-            {/* Pedir cuenta */}
-            <button
-              type="button"
-              onClick={pedirCuenta}
-              disabled={!pedidoConfirmado}
-              className="btn btn-outline btn-lg w-full justify-between"
-            >
-              <span>Pedir la cuenta</span>
-              <span aria-hidden="true">→</span>
-            </button>
-
             {/* Estado del pedido */}
             <button
               type="button"
@@ -96,6 +95,20 @@ const TableHubPage = () => {
               <span>Estado del pedido</span>
               <span aria-hidden="true">→</span>
             </button>
+
+            {/* Pedir cuenta */}
+            <button
+              type="button"
+              onClick={pedirCuenta}
+              disabled={!pedidoConfirmado || cuentaSolicitada}
+              className="btn btn-outline btn-lg w-full justify-between"
+            >
+              <span>
+                {cuentaSolicitada ? "Cuenta solicitada" : "Pedir la cuenta"}
+              </span>
+
+              <span aria-hidden="true">{cuentaSolicitada ? "✓" : "→"}</span>
+            </button>
           </div>
 
           {!pedidoConfirmado && (
@@ -103,6 +116,14 @@ const TableHubPage = () => {
               <span className="text-sm">
                 Primero realizá y confirmá tu pedido. Luego podrás acceder a las
                 demás opciones.
+              </span>
+            </div>
+          )}
+
+          {cuentaSolicitada && (
+            <div className="alert alert-success mt-6">
+              <span className="text-sm">
+                Tu cuenta fue solicitada. En breve te atenderá un mozo.
               </span>
             </div>
           )}

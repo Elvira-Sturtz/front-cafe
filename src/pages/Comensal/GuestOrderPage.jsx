@@ -1,12 +1,18 @@
 import { useParams } from "react-router-dom";
 
 import OrderForm from "../../components/Order/OrderForm";
-import { pedidoPrueba } from "../../data/pedidosPrueba";
+import { useCafe } from "../../context/CafeContext";
 
 const GuestOrderPage = () => {
   const { numero, modo } = useParams();
 
-  // Por defecto, el pedido es nuevo.
+  const {
+    agregarPedido,
+    agregarProductosPedido,
+    actualizarPedido,
+    buscarPedidoPorMesa,
+  } = useCafe();
+
   let modoPedido = "nuevo";
 
   if (modo === "agregar") {
@@ -17,9 +23,27 @@ const GuestOrderPage = () => {
     modoPedido = "modificar";
   }
 
-  // En un pedido nuevo no cargamos productos.
-  // En agregar o modificar usamos datos de prueba.
-  const pedidoInicial = modoPedido === "nuevo" ? undefined : pedidoPrueba;
+  const pedidoExistente = buscarPedidoPorMesa(numero);
+
+  const pedidoInicial =
+    modoPedido === "nuevo" ? undefined : pedidoExistente?.items;
+
+  const confirmarPedido = () => {
+    if (modoPedido === "nuevo") {
+      return agregarPedido;
+    }
+
+    if (modoPedido === "agregar" && pedidoExistente) {
+      return (datosPedido) =>
+        agregarProductosPedido(pedidoExistente.id, datosPedido);
+    }
+
+    if (modoPedido === "modificar" && pedidoExistente) {
+      return (datosPedido) => actualizarPedido(pedidoExistente.id, datosPedido);
+    }
+
+    return undefined;
+  };
 
   return (
     <OrderForm
@@ -27,6 +51,7 @@ const GuestOrderPage = () => {
       rol="comensal"
       modo={modoPedido}
       pedidoInicial={pedidoInicial}
+      onConfirmar={confirmarPedido()}
     />
   );
 };

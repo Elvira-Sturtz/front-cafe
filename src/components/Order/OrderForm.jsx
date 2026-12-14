@@ -979,7 +979,10 @@ const OrderForm = ({
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <h3 className="font-semibold">{item.nombre}</h3>
-
+                        <p className="text-sm text-base-content/70">
+                          Cantidad:{" "}
+                          <span className="font-semibold">{item.cantidad}</span>
+                        </p>
                         {item.tipo && (
                           <p className="text-sm text-base-content/60">
                             {item.tipo}
@@ -1144,9 +1147,13 @@ const OrderForm = ({
 
                     {/* PRODUCTOS ANTERIORES EN MODO AGREGAR */}
                     {esReferenciaEnAgregar && (
-                      <p className="mt-2 text-sm text-base-content/60">
-                        Ya solicitado
-                      </p>
+                      <div className="mt-2 text-sm text-base-content/60">
+                        <p>
+                          Cantidad:{" "}
+                          <span className="font-semibold">{item.cantidad}</span>
+                        </p>
+                        <p>Ya solicitado</p>
+                      </div>
                     )}
 
                     {/* COMENSAL: PRODUCTO EN PREPARACIÓN,
