@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { promociones as promocionesIniciales } from "../../../data/promociones";
-import { productos } from "../../../data/productos";
+import { useCafe } from "../../../context/CafeContext";
 
 import AdminSidebar from "../../../components/Admin/AdminSidebar";
 import AdminHeader from "../../../components/Admin/AdminHeader";
@@ -10,12 +9,14 @@ import AdminHeader from "../../../components/Admin/AdminHeader";
 // FUNCIONES AUXILIARES
 // ==========================================
 
-const obtenerProducto = (productoId) => {
+const obtenerProducto = (productos, productoId) => {
   return productos.find((producto) => producto.id === productoId);
 };
 
-const obtenerNombreProducto = (productoId) => {
-  return obtenerProducto(productoId)?.nombre || "Producto no encontrado";
+const obtenerNombreProducto = (productos, productoId) => {
+  return (
+    obtenerProducto(productos, productoId)?.nombre || "Producto no encontrado"
+  );
 };
 
 // ==========================================
@@ -23,18 +24,7 @@ const obtenerNombreProducto = (productoId) => {
 // ==========================================
 
 const PromocionesPage = () => {
-  const [promociones, setPromociones] = useState(
-    promocionesIniciales.map((promocion) => ({
-      ...promocion,
-      componentes: promocion.componentes?.map((componente) => ({
-        ...componente,
-      })),
-      grupos: promocion.grupos?.map((grupo) => ({
-        ...grupo,
-        opciones: grupo.opciones.map((opcion) => ({ ...opcion })),
-      })),
-    })),
-  );
+  const { promociones, setPromociones, productos } = useCafe();
 
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("todas");
@@ -228,13 +218,16 @@ const PromocionesPage = () => {
                           </h3>
 
                           <ul className="space-y-2 text-sm">
-                            {promocion.componentes.map((componente) => (
+                            {(promocion.componentes || []).map((componente) => (
                               <li
                                 key={componente.productoId}
                                 className="flex items-center justify-between gap-2"
                               >
                                 <span>
-                                  {obtenerNombreProducto(componente.productoId)}
+                                  {obtenerNombreProducto(
+                                    productos,
+                                    componente.productoId,
+                                  )}
                                 </span>
 
                                 <span className="font-semibold">
@@ -254,7 +247,7 @@ const PromocionesPage = () => {
                           </h3>
 
                           <div className="space-y-3">
-                            {promocion.grupos.map((grupo) => (
+                            {(promocion.grupos || []).map((grupo) => (
                               <div key={grupo.id}>
                                 <p className="mb-1 text-sm font-medium">
                                   {grupo.nombre}
@@ -266,7 +259,10 @@ const PromocionesPage = () => {
                                       key={opcion.productoId}
                                       className="badge badge-outline"
                                     >
-                                      {obtenerNombreProducto(opcion.productoId)}
+                                      {obtenerNombreProducto(
+                                        productos,
+                                        opcion.productoId,
+                                      )}
                                     </span>
                                   ))}
                                 </div>

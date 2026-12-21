@@ -2,6 +2,9 @@ import { createContext, useContext, useState } from "react";
 import { comandasKDS as comandasIniciales } from "../data/comandasKDS";
 import { pedidoPrueba } from "../data/pedidosPrueba";
 
+import { productos as productosIniciales } from "../data/productos";
+import { promociones as promocionesIniciales } from "../data/promociones";
+
 const CafeContext = createContext(null);
 
 // ==========================================
@@ -148,6 +151,23 @@ const estaBloqueado = (item) =>
 export const CafeProvider = ({ children }) => {
   const [comandas, setComandas] = useState(() =>
     asociarLineasComandaInicial(copiarComandas(comandasIniciales)),
+  );
+
+  const [productos, setProductos] = useState(() =>
+    productosIniciales.map((producto) => ({ ...producto })),
+  );
+
+  const [promociones, setPromociones] = useState(() =>
+    promocionesIniciales.map((promocion) => ({
+      ...promocion,
+      componentes: promocion.componentes?.map((componente) => ({
+        ...componente,
+      })),
+      grupos: promocion.grupos?.map((grupo) => ({
+        ...grupo,
+        opciones: grupo.opciones.map((opcion) => ({ ...opcion })),
+      })),
+    })),
   );
 
   const [pedidos, setPedidos] = useState(() => crearPedidosIniciales());
@@ -652,6 +672,11 @@ export const CafeProvider = ({ children }) => {
   return (
     <CafeContext.Provider
       value={{
+        productos,
+        setProductos,
+        promociones,
+        setPromociones,
+
         comandas,
         setComandas,
         actualizarComandas,

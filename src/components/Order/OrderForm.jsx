@@ -1,109 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
-// ==========================================
-// 1. DATOS DE PRUEBA DEL MENÚ
-// ==========================================
-
-const productos = [
-  {
-    id: 1,
-    nombre: "Café con leche",
-    categoria: "Bebidas",
-    tipo: "Caliente",
-    precio: 2500,
-    permiteLeche: true,
-  },
-  {
-    id: 2,
-    nombre: "Jugo de naranja",
-    categoria: "Bebidas",
-    tipo: "Frío",
-    precio: 3000,
-  },
-  {
-    id: 6,
-    nombre: "Té",
-    categoria: "Bebidas",
-    tipo: "Caliente",
-    precio: 2200,
-  },
-  {
-    id: 7,
-    nombre: "Limonada",
-    categoria: "Bebidas",
-    tipo: "Frío",
-    precio: 2800,
-  },
-  {
-    id: 3,
-    nombre: "Medialunas",
-    categoria: "Acompañamientos",
-    tipo: "Dulce",
-    precio: 1800,
-  },
-  {
-    id: 4,
-    nombre: "Tostado de jamón y queso",
-    categoria: "Acompañamientos",
-    tipo: "Salado",
-    precio: 4500,
-  },
-];
+import { useCafe } from "../../context/CafeContext";
+import { categorias as categoriasCatalogo } from "../../data/categorias";
 
 // ==========================================
-// 2. PROMOCIONES DE PRUEBA
+// DATOS INICIALES
 // ==========================================
 
-const promociones = [
-  {
-    id: 5,
-    nombre: "Promo desayuno clásico",
-    descripcion: "1 café con leche + 2 medialunas",
-    precio: 6500,
-    esConfigurable: false,
-    componentes: [
-      {
-        productoId: 1,
-        nombre: "Café con leche",
-        cantidad: 1,
-      },
-      {
-        productoId: 3,
-        nombre: "Medialunas",
-        cantidad: 2,
-      },
-    ],
-  },
-  {
-    id: 8,
-    nombre: "Promo desayuno a elección",
-    descripcion: "Elegí una bebida y un acompañamiento",
-    precio: 7000,
-    esConfigurable: true,
-    grupos: [
-      {
-        id: "bebida",
-        nombre: "Elegí tu bebida",
-        opciones: [
-          { productoId: 1, nombre: "Café con leche" },
-          { productoId: 6, nombre: "Té" },
-          { productoId: 2, nombre: "Jugo de naranja" },
-        ],
-      },
-      {
-        id: "acompanamiento",
-        nombre: "Elegí tu acompañamiento",
-        opciones: [
-          { productoId: 3, nombre: "Medialunas" },
-          { productoId: 4, nombre: "Tostado de jamón y queso" },
-        ],
-      },
-    ],
-  },
-];
-
-const categorias = ["Promociones", "Bebidas", "Acompañamientos"];
 const pedidoVacio = [];
+
 // ==========================================
 // 3. FUNCIONES AUXILIARES
 // ==========================================
@@ -130,10 +35,6 @@ const obtenerColorEstado = (estado) => {
   return colores[estado] || "badge-outline";
 };
 
-const buscarProducto = (productoId) => {
-  return productos.find((producto) => producto.id === productoId);
-};
-
 // ==========================================
 // 4. COMPONENTE PRINCIPAL
 // ==========================================
@@ -145,6 +46,92 @@ const OrderForm = ({
   pedidoInicial = pedidoVacio,
   onConfirmar,
 }) => {
+  // Catálogo compartido con las pantallas de Administración.
+  const { productos: productosCatalogo, promociones: promocionesCatalogo } =
+    useCafe();
+
+  // Solamente se ofrecen productos activos y disponibles.
+  const productos = productosCatalogo
+    .filter((producto) => producto.activo && producto.disponible)
+    .map((producto) => ({
+      ...producto,
+      // El formulario utiliza "tipo" para mostrar la característica.
+      tipo: producto.temperatura || producto.caracteristica || null,
+    }));
+
+  // Buscar solamente productos que se puedan ofrecer.
+  const buscarProducto = (productoId) => {
+    return productos.find((producto) => producto.id === productoId);
+  };
+
+  // Categorías activas del catálogo.
+  const categorias = [
+    "Promociones",
+    ...categoriasCatalogo
+      .filter((categoria) => categoria.activa)
+      .map((categoria) => categoria.nombre),
+  ];
+
+  // Promociones activas y disponibles cuyos componentes también
+  // estén activos y disponibles en el catálogo.
+  const promociones = promocionesCatalogo
+    .filter((promocion) => promocion.activa && promocion.disponible)
+    .map((promocion) => {
+      // Promociones configurables: se filtran las opciones no disponibles.
+      if (promocion.esConfigurable) {
+        const grupos = (promocion.grupos || []).map((grupo) => ({
+          ...grupo,
+          opciones: (grupo.opciones || [])
+            .map((opcion) => {
+              const producto = buscarProducto(opcion.productoId);
+
+              if (!producto) return null;
+
+              return {
+                ...opcion,
+                nombre: producto.nombre,
+              };
+            })
+            .filter(Boolean),
+        }));
+
+        // Si algún grupo queda sin opciones, no se ofrece la promoción.
+        if (grupos.some((grupo) => grupo.opciones.length === 0)) {
+          return null;
+        }
+
+        return {
+          ...promocion,
+          grupos,
+        };
+      }
+
+      // Promociones cerradas: todos sus componentes deben estar disponibles.
+      const componentes = (promocion.componentes || []).map((componente) => {
+        const producto = buscarProducto(componente.productoId);
+
+        if (!producto) return null;
+
+        return {
+          ...componente,
+          nombre: producto.nombre,
+        };
+      });
+
+      if (
+        componentes.length === 0 ||
+        componentes.some((componente) => !componente)
+      ) {
+        return null;
+      }
+
+      return {
+        ...promocion,
+        componentes,
+      };
+    })
+    .filter(Boolean);
+
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState("Bebidas");
 
   const [carrito, setCarrito] = useState([]);
@@ -816,7 +803,6 @@ const OrderForm = ({
                         </div>
                       </div>
                     )}
-
                   {(!configuracion ||
                     configuracion.promocion?.id !== promocion.id) && (
                     <div className="card-actions mt-2">

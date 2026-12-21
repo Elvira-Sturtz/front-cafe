@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { productos as productosIniciales } from "../../../data/productos";
+import { useCafe } from "../../../context/CafeContext";
 import { categorias } from "../../../data/categorias";
 
 import AdminSidebar from "../../../components/Admin/AdminSidebar";
@@ -12,7 +12,7 @@ import ProductoForm from "./ProductoForm";
 // ==========================================
 
 const ProductosPage = () => {
-  const [productos, setProductos] = useState(productosIniciales);
+  const { productos, setProductos } = useCafe();
 
   const [busqueda, setBusqueda] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
@@ -99,7 +99,6 @@ const ProductosPage = () => {
 
   const guardarProducto = (datosProducto) => {
     if (productoSeleccionado) {
-      // Actualizar producto existente.
       setProductos((prev) =>
         prev.map((producto) =>
           producto.id === productoSeleccionado.id
@@ -112,7 +111,6 @@ const ProductosPage = () => {
         ),
       );
     } else {
-      // Crear producto nuevo.
       const nuevoId =
         productos.length > 0
           ? Math.max(...productos.map((producto) => producto.id)) + 1
@@ -164,10 +162,8 @@ const ProductosPage = () => {
 
   return (
     <div className="min-h-screen bg-base-200 md:flex">
-      {/* SIDEBAR */}
       <AdminSidebar />
 
-      {/* CONTENIDO */}
       <div className="min-w-0 flex-1">
         <AdminHeader />
 
@@ -194,13 +190,11 @@ const ProductosPage = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div className="rounded-xl border border-base-300 bg-base-100 p-4">
               <p className="text-sm text-base-content/60">Total de productos</p>
-
               <p className="mt-1 text-2xl font-bold">{totalProductos}</p>
             </div>
 
             <div className="rounded-xl border border-base-300 bg-base-100 p-4">
               <p className="text-sm text-base-content/60">Productos activos</p>
-
               <p className="mt-1 text-2xl font-bold text-success">
                 {productosActivos}
               </p>
@@ -210,7 +204,6 @@ const ProductosPage = () => {
               <p className="text-sm text-base-content/60">
                 Disponibles en el menú
               </p>
-
               <p className="mt-1 text-2xl font-bold text-primary">
                 {productosDisponibles}
               </p>
@@ -222,7 +215,6 @@ const ProductosPage = () => {
             <h2 className="mb-4 font-semibold">Buscar y filtrar</h2>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {/* BÚSQUEDA */}
               <input
                 type="text"
                 value={busqueda}
@@ -231,7 +223,6 @@ const ProductosPage = () => {
                 className="input input-bordered w-full"
               />
 
-              {/* CATEGORÍA */}
               <select
                 value={filtroCategoria}
                 onChange={(e) => setFiltroCategoria(e.target.value)}
@@ -249,7 +240,6 @@ const ProductosPage = () => {
                 ))}
               </select>
 
-              {/* ESTADO */}
               <select
                 value={filtroEstado}
                 onChange={(e) => setFiltroEstado(e.target.value)}
@@ -260,7 +250,6 @@ const ProductosPage = () => {
                 <option value="inactivos">Inactivos</option>
               </select>
 
-              {/* DISPONIBILIDAD */}
               <select
                 value={filtroDisponibilidad}
                 onChange={(e) => setFiltroDisponibilidad(e.target.value)}
@@ -295,7 +284,6 @@ const ProductosPage = () => {
             {productosFiltrados.length === 0 ? (
               <div className="p-10 text-center">
                 <p className="font-medium">No se encontraron productos.</p>
-
                 <p className="mt-1 text-sm text-base-content/60">
                   Probá modificar los filtros de búsqueda.
                 </p>
@@ -318,33 +306,26 @@ const ProductosPage = () => {
                   <tbody>
                     {productosFiltrados.map((producto) => (
                       <tr key={producto.id}>
-                        {/* PRODUCTO */}
                         <td>
                           <div className="font-semibold">{producto.nombre}</div>
-
                           <div className="max-w-xs truncate text-xs text-base-content/60">
                             {producto.descripcion}
                           </div>
                         </td>
 
-                        {/* CATEGORÍA */}
                         <td>{producto.categoria}</td>
 
-                        {/* PRECIO */}
                         <td className="font-medium">
                           ${producto.precio.toLocaleString("es-AR")}
                         </td>
 
-                        {/* PREPARACIÓN */}
                         <td>
                           <div className="text-sm">{producto.estacion}</div>
-
                           <div className="text-xs text-base-content/60">
                             Orden: {producto.ordenPreparacion}
                           </div>
                         </td>
 
-                        {/* ESTADO */}
                         <td>
                           {producto.activo ? (
                             <span className="badge badge-success badge-outline">
@@ -357,20 +338,18 @@ const ProductosPage = () => {
                           )}
                         </td>
 
-                        {/* DISPONIBILIDAD */}
                         <td>
                           {producto.disponible ? (
                             <span className="badge badge-primary badge-outline">
                               Disponible
                             </span>
                           ) : (
-                            <span className="badge badge-warning badge-outline">
+                            <span className="badge badge-warning badge-outline inline-flex whitespace-nowrap">
                               No disponible
                             </span>
                           )}
                         </td>
 
-                        {/* ACCIONES */}
                         <td>
                           <div className="flex flex-wrap gap-2">
                             <button
