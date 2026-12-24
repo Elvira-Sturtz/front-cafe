@@ -1,5 +1,10 @@
 import { Routes, Route } from "react-router-dom";
 
+import ProtectedRoute from "./ProtectedRoute";
+
+import LoginPage from "../pages/LoginPage";
+import RegisterPage from "../pages/RegisterPage";
+
 import TableHubPage from "../pages/Comensal/TableHubPage";
 import GuestOrderPage from "../pages/Comensal/GuestOrderPage";
 import GuestOrderStatusPage from "../pages/Comensal/GuestOrderStatusPage";
@@ -17,7 +22,23 @@ import ProductosPage from "../pages/Admin/Menu/ProductosPage";
 const AppRouter = () => {
   return (
     <Routes>
-      {/* Rutas del comensal */}
+      {/* Acceso público de personal */}
+      <Route
+        path="/login"
+        element={<LoginPage />}
+      />
+
+      {/* Registro restringido a administración */}
+      <Route
+        path="/register"
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <RegisterPage />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Rutas del comensal  (QR sin login) */}
       <Route
         path="/mesa/:numero"
         element={<TableHubPage />}
@@ -36,36 +57,64 @@ const AppRouter = () => {
       {/* Rutas del mozo */}
       <Route
         path="/mozo/pedido"
-        element={<WaiterOrderPage />}
+        element={
+          <ProtectedRoute allowedRoles={["mozo", "admin"]}>
+            <WaiterOrderPage />
+          </ProtectedRoute>
+        }
       />
 
       <Route
         path="/mozo/panel"
-        element={<WaiterDashboardPage />}
+        element={
+          <ProtectedRoute allowedRoles={["mozo", "admin"]}>
+            <WaiterDashboardPage />
+          </ProtectedRoute>
+        }
       />
 
-      {/* Rutas de la barra */}
+      {/* Rutas de la barra / KDS */}
       <Route
         path="/kds"
-        element={<KdsPage />}
+        element={
+          <ProtectedRoute allowedRoles={["kds", "admin"]}>
+            <KdsPage />
+          </ProtectedRoute>
+        }
       />
 
       {/* Rutas del administrador */}
       <Route
         path="/admin"
-        element={<AdminDashboardPage />}
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <AdminDashboardPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/admin/empleados"
-        element={<EmpleadosPage />}
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <EmpleadosPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/admin/menu/promociones"
-        element={<PromocionesPage />}
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <PromocionesPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/admin/menu/productos"
-        element={<ProductosPage />}
+        element={
+          <ProtectedRoute allowedRoles={["admin"]}>
+            <ProductosPage />
+          </ProtectedRoute>
+        }
       />
     </Routes>
   );

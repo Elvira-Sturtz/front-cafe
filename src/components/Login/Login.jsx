@@ -1,94 +1,137 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
 const Login = () => {
+  const { login, rutaPorRol } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [errorServidor, setErrorServidor] = useState("");
+
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     reset,
-  } = useForm({ mode: "onChange" });
+  } = useForm({
+    mode: "onSubmit",
+    reValidateMode: "onChange",
+    defaultValues: {
+      identificador: "",
+      secreto: "",
+    },
+  });
 
-  const onSubmit = (data) => {
-    console.log(data);
-    reset();
+  const onSubmit = async (data) => {
+    setErrorServidor("");
+    console.log("Enviando login: ", data);
+    try {
+      const sesion = await login({
+        identificador: data.identificador,
+        secreto: data.secreto,
+      });
+
+      reset({ identificador: "", secreto: "" });
+      // const destino = location.state?.from?.pathname || rutaPorRol(sesion.rol);
+      const destino = rutaPorRol(sesion.rol);
+      navigate(destino, { replace: true });
+    } catch (err) {
+      console.error("Error en login:", err);
+      setErrorServidor(
+        err?.message || "Credenciales inválidas. No se pudo iniciar sesión.",
+      );
+    }
+  };
+
+  const onInvalid = (formErrors) => {
+    console.warn("Errores de validación RHF:", formErrors);
   };
 
   return (
     <form
-      onSubmit={handleSubmit(onSubmit)}
+      onSubmit={handleSubmit(onSubmit, onInvalid)}
+      noValidate
       className="mt-8 flex flex-col gap-4 lg:gap-6 max-w-[500px] mx-auto"
     >
       <div>
         <input
-          {...register("email", {
-            required: "El correo electrónico es requerido",
-            pattern: {
-              value:
-                /^(?!\.)(?!.*\.\.)([a-z0-9_'+\-\.]*)[a-z0-9_+-]@([a-z0-9][a-z0-9\-]*\.)+[a-z]{2,}$/,
-              message: "Correo electrónico inválido",
-            },
+          {...register("identificador", {
+            required: "El usuario o correo electrónico es obligatorio",
+
             minLength: {
               value: 3,
-              message: "Mánimo 3 caracteres",
+              message: "Mínimo 3 caracteres",
             },
             maxLength: {
-              value: 40,
-              message: "Máximo de 40 carateres",
+              value: 60,
+              message: "Máximo de 60 carateres",
+            },
+            onChange: () => {
+              if (errorServidor) setErrorServidor("");
             },
           })}
-          type="email"
-          placeholder="Correo electronico"
-          name="email"
-          autoComplete="email"
-          className={`p-2 outline-2 rounded   w-full${
-            errors.email
+          type="text"
+          placeholder="Usuario o Correo electronico (ej. carlos01)"
+          autoComplete="username"
+          className={`p-2 outline-2 rounded w-full ${
+            errors.identificador
               ? "border-red-400 outline-red-400 focus:outline-red-400"
               : ""
           }`}
         />
-        {errors.email && (
+        {errors.identificador && (
           <p className="text-red-500 text-sm mt-2 ml-2">
-            {errors.email.message}
+            {errors.identificador.message}
           </p>
         )}
       </div>
 
       <div>
         <input
-          {...register("password", {
-            required: "La contraseña es obligatoria (entre 6 y 20 caracteres)",
+          type="password"
+          placeholder="Contraseña o PIN (4-6 dígitos)"
+          autoComplete="current-password"
+          {...register("secreto", {
+            required: "La contraseña o PIN es obligatoria",
 
             minLength: {
-              value: 6,
-              message: "Mánimo 6 caracteres",
+              value: 4,
+              message: "Mínimo 4 caracteres",
             },
             maxLength: {
               value: 20,
               message: "Máximo de 20 carateres",
             },
+            onChange: () => {
+              if (errorServidor) setErrorServidor("");
+            },
           })}
-          type="password"
-          placeholder="Contraseña"
-          name="password"
-          autoComplete="current-password"
           className={`p-2 outline-2 rounded w-full ${
-            errors.password
+            errors.secreto
               ? "border-red-400 outline-red-400 focus:outline-red-400"
               : ""
           }`}
         />
-        {errors.password && (
+        {errors.secreto && (
           <p className="text-red-500 text-sm mt-2 ml-2">
-            {errors.password.message}
+            {errors.secreto.message}
           </p>
         )}
       </div>
 
+      {errorServidor && (
+        <div className="alert alert-error text-sm">
+          <span>{errorServidor}</span>
+        </div>
+      )}
+
       <button
-        className="bg-accent-content cursor-pointer p-2 font-bold"
+        className="rounded-md bg-accent-content p-2 font-bold"
         type="submit"
+        disabled={isSubmitting}
       >
-        Iniciar sesión
+        {isSubmitting ? "Ingresando..." : "Iniciar sesión"}
       </button>
     </form>
   );

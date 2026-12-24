@@ -1,17 +1,30 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useAuth } from "../../context/AuthContext";
 
 const Register = () => {
+  const { registerStaff } = useAuth();
+  const [estadoEnvio, setEstadoEnvio] = useState("");
+
   const {
     register,
     handleSubmit,
-    formState: { errors },
+    formState: { errors, isSubmitting },
     reset,
-  } = useForm({ mode: "onChange" });
+  } = useForm({ mode: "onChange", defaultValues: { rol: "mozo" } });
 
-  const onSubmit = (data) => {
+  const onSubmit = async (data) => {
     //Enviar los datos a la api
+    setEstadoEnvio("");
+    try {
+      const creada = await registerStaff(data);
+      setEstadoEnvio(`Cuenta registrada (${creada.usuario} - ${creada.rol}).`);
+      reset();
+    } catch {
+      setEstadoEnvio("No se pudo registrar el empleado.");
+    }
+
     console.log(data);
-    reset();
   };
 
   return (
@@ -26,7 +39,7 @@ const Register = () => {
 
             minLength: {
               value: 3,
-              message: "Mánimo 3 caracteres",
+              message: "Mínimo 3 caracteres",
             },
             maxLength: {
               value: 16,
@@ -37,7 +50,7 @@ const Register = () => {
           placeholder="Nombre de Usuario"
           name="username"
           autoComplete="username"
-          className={`p-2 outline-2 rounded   w-full${
+          className={`p-2 outline-2 rounded w-full ${
             errors.username
               ? "border-red-400 outline-red-400 focus:outline-red-400"
               : ""
@@ -61,7 +74,7 @@ const Register = () => {
             },
             minLength: {
               value: 3,
-              message: "Mánimo 3 caracteres",
+              message: "Mínimo 3 caracteres",
             },
             maxLength: {
               value: 40,
@@ -72,7 +85,7 @@ const Register = () => {
           placeholder="Correo electronico"
           name="email"
           autoComplete="email"
-          className={`p-2 outline-2 rounded   w-full${
+          className={`p-2 outline-2 rounded w-full ${
             errors.email
               ? "border-red-400 outline-red-400 focus:outline-red-400"
               : ""
@@ -84,6 +97,7 @@ const Register = () => {
           </p>
         )}
       </div>
+
       <div>
         <input
           {...register("password", {
@@ -91,7 +105,7 @@ const Register = () => {
 
             minLength: {
               value: 6,
-              message: "Mánimo 6 caracteres",
+              message: "Mínimo 6 caracteres",
             },
             maxLength: {
               value: 20,
@@ -101,7 +115,7 @@ const Register = () => {
           type="password"
           placeholder="Contraseña"
           name="password"
-          autoComplete="current-password"
+          autoComplete="new-password"
           className={`p-2 outline-2 rounded w-full ${
             errors.password
               ? "border-red-400 outline-red-400 focus:outline-red-400"
@@ -114,11 +128,30 @@ const Register = () => {
           </p>
         )}
       </div>
+
+      <div>
+        <select
+          {...register("rol", { required: true })}
+          className="select select-bordered w-full"
+        >
+          <option value="mozo">Mozo</option>
+          <option value="kds">Barra / KDS</option>
+          <option value="admin">Administrador</option>
+        </select>
+      </div>
+
+      {estadoEnvio && (
+        <div className="alert alert-info text-sm">
+          <span>{estadoEnvio}</span>
+        </div>
+      )}
+
       <button
-        className="bg-accent-content cursor-pointer p-2 font-bold"
+        className="rounded-md bg-accent-content p-2 w-full font-bold"
         type="submit"
+        disabled={isSubmitting}
       >
-        Registrar
+        {isSubmitting ? "Registrando..." : "Registrar"}
       </button>
     </form>
   );
