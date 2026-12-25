@@ -106,7 +106,7 @@ const WaiterDashboardPage = () => {
           className="btn btn-primary"
           onClick={() => navigate("/mozo/pedido")}
         >
-          Nuevo pedido
+          Getionar Pedidos
         </button>
       </header>
 

@@ -9,7 +9,8 @@ function App() {
 
   return (
     <>
-      {!ocultarNavbar && <Navbar />}
+      {/* {!ocultarNavbar && <Navbar />} */}
+      <Navbar />
       <AppRouter />
     </>
   );

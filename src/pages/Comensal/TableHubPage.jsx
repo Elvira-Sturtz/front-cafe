@@ -70,7 +70,7 @@ const TableHubPage = () => {
               onClick={realizarPedido}
               className="btn btn-primary btn-lg w-full justify-between"
             >
-              {textoAccionPrincipal}
+              <span>{textoAccionPrincipal}</span>
               <span aria-hidden="true">→</span>
             </button>
 

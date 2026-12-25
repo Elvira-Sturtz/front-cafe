@@ -1,10 +1,12 @@
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import OrderForm from "../../components/Order/OrderForm";
 import { useCafe } from "../../context/CafeContext";
 
 const GuestOrderPage = () => {
   const { numero, modo } = useParams();
+
+  const navigate = useNavigate();
 
   const {
     agregarPedido,
@@ -46,13 +48,25 @@ const GuestOrderPage = () => {
   };
 
   return (
-    <OrderForm
-      mesa={numero}
-      rol="comensal"
-      modo={modoPedido}
-      pedidoInicial={pedidoInicial}
-      onConfirmar={confirmarPedido()}
-    />
+    <div className="min-h-screen bg-base-200 pb-8">
+      <div className="container mx-auto max-w-5xl px-4 pt-4">
+        <button
+          type="button"
+          onClick={() => navigate(`/mesa/${numero}`)}
+          className="btn btn-ghost btn-sm"
+        >
+          ← Volver a la mesa
+        </button>
+      </div>
+
+      <OrderForm
+        mesa={numero}
+        rol="comensal"
+        modo={modoPedido}
+        pedidoInicial={pedidoInicial}
+        onConfirmar={confirmarPedido()}
+      />
+    </div>
   );
 };
 
