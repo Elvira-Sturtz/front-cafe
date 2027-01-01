@@ -16,8 +16,13 @@ const ProductosPage = () => {
 
   const [busqueda, setBusqueda] = useState("");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
+
+  const [filtroEstacion, setFiltroEstacion] = useState("todas");
+
   const [filtroEstado, setFiltroEstado] = useState("todos");
   const [filtroDisponibilidad, setFiltroDisponibilidad] = useState("todos");
+
+  const [ordenamiento, setOrdenamiento] = useState("nombre-asc");
 
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
   const [productoSeleccionado, setProductoSeleccionado] = useState(null);
@@ -41,37 +46,71 @@ const ProductosPage = () => {
   // ==========================================
 
   const productosFiltrados = useMemo(() => {
-    return productos.filter((producto) => {
-      const coincideBusqueda = producto.nombre
-        .toLowerCase()
-        .includes(busqueda.toLowerCase());
+    const termino = busqueda.trim().toLocaleLowerCase("es-AR");
+
+    const resultado = productos.filter((producto) => {
+      const textoProducto =
+        `${producto.nombre || ""} ${producto.descripcion || ""}`.toLocaleLowerCase(
+          "es-AR",
+        );
+
+      const coincideBusqueda = !termino || textoProducto.includes(termino);
+      //  const coincideBusqueda = producto.nombre
+      //     .toLowerCase()
+      //     .includes(busqueda.toLowerCase());
 
       const coincideCategoria =
         filtroCategoria === "todas" || producto.categoria === filtroCategoria;
+
+      const coincideEstacion =
+        filtroEstacion === "todas" || producto.estacion === filtroEstacion;
 
       const coincideEstado =
         filtroEstado === "todos" ||
         (filtroEstado === "activos" && producto.activo) ||
         (filtroEstado === "inactivos" && !producto.activo);
 
+      const estaDisponible = producto.activo && producto.disponible;
+
       const coincideDisponibilidad =
         filtroDisponibilidad === "todos" ||
-        (filtroDisponibilidad === "disponibles" && producto.disponible) ||
-        (filtroDisponibilidad === "no-disponibles" && !producto.disponible);
+        (filtroDisponibilidad === "disponibles" && estaDisponible) ||
+        (filtroDisponibilidad === "no-disponibles" && !estaDisponible);
 
       return (
         coincideBusqueda &&
         coincideCategoria &&
+        coincideEstacion &&
         coincideEstado &&
         coincideDisponibilidad
       );
     });
+
+    const comparadores = {
+      "nombre-asc": (a, b) =>
+        (a.nombre || "").localeCompare(b.nombre || "", "es", {
+          sensitivity: "base",
+        }),
+      "nombre-desc": (a, b) =>
+        (b.nombre || "").localeCompare(a.nombre || "", "es", {
+          sensitivity: "base",
+        }),
+      "precio-asc": (a, b) => Number(a.precio || 0) - Number(b.precio || 0),
+      "precio-desc": (a, b) => Number(b.precio || 0) - Number(a.precio || 0),
+      "orden-preparacion": (a, b) =>
+        Number(a.ordenPreparacion || 0) - Number(b.ordenPreparacion || 0),
+    };
+    return [...resultado].sort(
+      comparadores[ordenamiento] || comparadores["nombre-asc"],
+    );
   }, [
     productos,
     busqueda,
     filtroCategoria,
+    filtroEstacion,
     filtroEstado,
     filtroDisponibilidad,
+    ordenamiento,
   ]);
 
   // ==========================================
@@ -152,9 +191,15 @@ const ProductosPage = () => {
   const limpiarFiltros = () => {
     setBusqueda("");
     setFiltroCategoria("todas");
+    setFiltroEstacion("todas");
     setFiltroEstado("todos");
     setFiltroDisponibilidad("todos");
+    setOrdenamiento("nombre-asc");
   };
+
+  const estaciones = [
+    ...new Set(productos.map((producto) => producto.estacion).filter(Boolean)),
+  ];
 
   // ==========================================
   // VISTA
@@ -214,12 +259,12 @@ const ProductosPage = () => {
           <section className="rounded-xl border border-base-300 bg-base-100 p-4">
             <h2 className="mb-4 font-semibold">Buscar y filtrar</h2>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <input
                 type="text"
                 value={busqueda}
                 onChange={(e) => setBusqueda(e.target.value)}
-                placeholder="Buscar producto..."
+                placeholder="Buscar producto por nombre o descripción..."
                 className="input input-bordered w-full"
               />
 
@@ -236,6 +281,22 @@ const ProductosPage = () => {
                     value={categoria.nombre}
                   >
                     {categoria.nombre}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={filtroEstacion}
+                onChange={(e) => setFiltroEstacion(e.target.value)}
+                className="select select-bordered w-full"
+              >
+                <option value="todas">Todas las estaciones</option>
+                {estaciones.map((estacion) => (
+                  <option
+                    key={estacion}
+                    value={estacion}
+                  >
+                    {estacion}
                   </option>
                 ))}
               </select>
@@ -258,6 +319,18 @@ const ProductosPage = () => {
                 <option value="todos">Todas las disponibilidades</option>
                 <option value="disponibles">Disponibles</option>
                 <option value="no-disponibles">No disponibles</option>
+              </select>
+
+              <select
+                value={ordenamiento}
+                onChange={(e) => setOrdenamiento(e.target.value)}
+                className="select select-bordered w-full"
+              >
+                <option value="nombre-asc">Nombre: A-Z</option>
+                <option value="nombre-desc">Nombre: Z-A</option>
+                <option value="precio-asc">Precio: menor a mayor</option>
+                <option value="precio-desc">Precio: mayor a menor</option>
+                <option value="orden-preparacion">Orden de preparación</option>
               </select>
             </div>
 
@@ -290,7 +363,7 @@ const ProductosPage = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="table">
+                <table className="table ">
                   <thead>
                     <tr>
                       <th>Producto</th>
@@ -304,86 +377,95 @@ const ProductosPage = () => {
                   </thead>
 
                   <tbody>
-                    {productosFiltrados.map((producto) => (
-                      <tr key={producto.id}>
-                        <td>
-                          <div className="font-semibold">{producto.nombre}</div>
-                          <div className="max-w-xs truncate text-xs text-base-content/60">
-                            {producto.descripcion}
-                          </div>
-                        </td>
+                    {productosFiltrados.map((producto) => {
+                      const disponibleEfectivo =
+                        producto.activo && producto.disponible;
+                      return (
+                        <tr key={producto.id}>
+                          <td>
+                            <div className="font-semibold">
+                              {producto.nombre}
+                            </div>
+                            <div className="max-w-xs truncate text-xs text-base-content/60">
+                              {producto.descripcion}
+                            </div>
+                          </td>
 
-                        <td>{producto.categoria}</td>
+                          <td>{producto.categoria}</td>
 
-                        <td className="font-medium">
-                          ${producto.precio.toLocaleString("es-AR")}
-                        </td>
+                          <td className="font-medium">
+                            $
+                            {Number(producto.precio || 0).toLocaleString(
+                              "es-AR",
+                            )}
+                          </td>
 
-                        <td>
-                          <div className="text-sm">{producto.estacion}</div>
-                          <div className="text-xs text-base-content/60">
-                            Orden: {producto.ordenPreparacion}
-                          </div>
-                        </td>
+                          <td>
+                            <div className="text-sm">{producto.estacion}</div>
+                            <div className="text-xs text-base-content/60">
+                              Orden: {producto.ordenPreparacion}
+                            </div>
+                          </td>
 
-                        <td>
-                          {producto.activo ? (
-                            <span className="badge badge-success badge-outline">
-                              Activo
-                            </span>
-                          ) : (
-                            <span className="badge badge-error badge-outline">
-                              Inactivo
-                            </span>
-                          )}
-                        </td>
+                          <td>
+                            {producto.activo ? (
+                              <span className="badge badge-success badge-outline">
+                                Activo
+                              </span>
+                            ) : (
+                              <span className="badge badge-error badge-outline">
+                                Inactivo
+                              </span>
+                            )}
+                          </td>
 
-                        <td>
-                          {producto.disponible ? (
-                            <span className="badge badge-primary badge-outline">
-                              Disponible
-                            </span>
-                          ) : (
-                            <span className="badge badge-warning badge-outline inline-flex whitespace-nowrap">
-                              No disponible
-                            </span>
-                          )}
-                        </td>
+                          <td>
+                            {disponibleEfectivo ? (
+                              <span className="badge badge-primary badge-outline">
+                                Disponible
+                              </span>
+                            ) : (
+                              <span className="badge badge-warning badge-outline inline-flex whitespace-nowrap">
+                                No disponible
+                              </span>
+                            )}
+                          </td>
 
-                        <td>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              onClick={() => abrirEditarProducto(producto)}
-                              className="btn btn-xs btn-outline"
-                            >
-                              Editar
-                            </button>
+                          <td>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                onClick={() => abrirEditarProducto(producto)}
+                                className="btn btn-xs btn-outline"
+                              >
+                                Editar
+                              </button>
 
-                            <button
-                              onClick={() =>
-                                cambiarEstado(producto.id, "activo")
-                              }
-                              className={`btn btn-xs ${
-                                producto.activo
-                                  ? "btn-ghost"
-                                  : "btn-success btn-outline"
-                              }`}
-                            >
-                              {producto.activo ? "Desactivar" : "Activar"}
-                            </button>
+                              <button
+                                onClick={() =>
+                                  cambiarEstado(producto.id, "activo")
+                                }
+                                className={`btn btn-xs ${
+                                  producto.activo
+                                    ? "btn-ghost"
+                                    : "btn-success btn-outline"
+                                }`}
+                              >
+                                {producto.activo ? "Desactivar" : "Activar"}
+                              </button>
 
-                            <button
-                              onClick={() =>
-                                cambiarEstado(producto.id, "disponible")
-                              }
-                              className="btn btn-xs btn-ghost"
-                            >
-                              {producto.disponible ? "Retirar" : "Habilitar"}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                              <button
+                                onClick={() =>
+                                  cambiarEstado(producto.id, "disponible")
+                                }
+                                className="btn btn-xs btn-ghost"
+                              >
+                                {producto.disponible ? "Retirar" : "Habilitar"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
